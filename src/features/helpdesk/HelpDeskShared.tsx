@@ -294,12 +294,56 @@ export const isoLocal = (d: Date) =>
 
    Required, so it opens unset rather than on whoever happens to be first:
    a pre-picked name is a name nobody chose. ────────────────────── */
-export type DeskPerson = { email: string; name: string };
+export type Location = 'ho' | 'plant';
+export type DeskPerson = { email: string; name: string; location?: '' | Location };
+
+export const LOCATION_LABEL: Record<Location, string> = { ho: 'HO (Head Office)', plant: 'Plant' };
+
+/* ?helpdeskLocationTest=1 | admin | it: the pickers show the pretend roster
+   below instead of the real one, so the HO / Plant split can be seen without
+   setting the roster up. `admin` / `it` also open the Support Ticket form on
+   that tab (the Admin Ticket tab is shown even to an admin in this mode).
+   Submitting is refused in this mode (these are not real addresses). */
+const LOCATION_TEST_MODE = typeof window !== 'undefined'
+  ? new URLSearchParams(window.location.search).get('helpdeskLocationTest') : null;
+export const LOCATION_TEST = LOCATION_TEST_MODE === '1' || LOCATION_TEST_MODE === 'admin' || LOCATION_TEST_MODE === 'it';
+export const LOCATION_TEST_TAB: 'admin' | 'it' | null =
+  LOCATION_TEST_MODE === 'admin' || LOCATION_TEST_MODE === 'it' ? LOCATION_TEST_MODE : null;
+const TEST_ROSTER: Record<'it' | 'admin', DeskPerson[]> = {
+  it: [
+    { email: 'test-ho-it-1', name: 'Devender Kumar', location: 'ho' },
+    { email: 'test-ho-it-2', name: 'Kunal Parewa', location: 'ho' },
+    { email: 'test-plant-it-1', name: 'Ravi Sharma', location: 'plant' },
+  ],
+  admin: [
+    { email: 'test-ho-admin-1', name: 'Kanchan Juneja', location: 'ho' },
+    { email: 'test-ho-admin-2', name: 'Shobhit Verma', location: 'ho' },
+    { email: 'test-plant-admin-1', name: 'Amandeep', location: 'plant' },
+  ],
+};
+
+/** HO or Plant, for the IT ticket and admin request forms. */
+export function LocationPicker({ value, onChange, labelCls, inputCls }: {
+  value: '' | Location; onChange: (v: Location) => void; labelCls?: string; inputCls?: string;
+}) {
+  return (
+    <div>
+      <label className={labelCls || "text-[11px] font-black text-slate-500 uppercase tracking-wide"}>Location</label>
+      <select className={inputCls} value={value} required
+        onChange={e => onChange(e.target.value as Location)}>
+        <option value="" disabled>HO or Plant…</option>
+        <option value="ho">{LOCATION_LABEL.ho}</option>
+        <option value="plant">{LOCATION_LABEL.plant}</option>
+      </select>
+    </div>
+  );
+}
 
 export function useDeskStaff(desk: 'it' | 'admin') {
-  const [people, setPeople] = useState<DeskPerson[]>([]);
+  const [people, setPeople] = useState<DeskPerson[]>(() => (LOCATION_TEST ? TEST_ROSTER[desk] : []));
   const [err, setErr] = useState('');
   useEffect(() => {
+    if (LOCATION_TEST) return;
     let live = true;
     rpFetch(`${API}/desk-staff/?desk=${desk}`)
       .then(r => r.json())
@@ -310,7 +354,7 @@ export function useDeskStaff(desk: 'it' | 'admin') {
   return { people, err };
 }
 
-export function AssigneePicker({ desk, value, onChange, label, labelCls, inputCls }: {
+export function AssigneePicker({ desk, value, onChange, label, labelCls, inputCls, location, needLocation }: {
   desk: 'it' | 'admin';
   value: string;
   onChange: (email: string) => void;
@@ -319,8 +363,23 @@ export function AssigneePicker({ desk, value, onChange, label, labelCls, inputCl
   // a third one into the middle of somebody else's layout.
   labelCls?: string;
   inputCls?: string;
+  /** HO / Plant: offer only the people for that place (their roster
+   *  location, set by the Super Admin under Manage). People whose location
+   *  is not set yet are offered for both, so nobody drops off the list while
+   *  the roster is being filled in -- the server applies the same rule. */
+  location?: '' | Location;
+  /** True on forms that ask HO / Plant: stay empty until it is answered. */
+  needLocation?: boolean;
 }) {
-  const { people, err } = useDeskStaff(desk);
+  const { people: all, err } = useDeskStaff(desk);
+  const waiting = !!needLocation && !location;
+  const people = waiting ? [] : !location ? all
+    : all.filter(p => !p.location || p.location === location);
+  // A person chosen for HO is not valid once Plant is picked: clear it
+  // rather than submit a name the list no longer shows.
+  useEffect(() => {
+    if (value && !people.some(p => p.email === value)) onChange('');
+  }, [location]);  // eslint-disable-line react-hooks/exhaustive-deps
   const cls = inputCls
     || "w-full px-3 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-800 text-sm "
      + "focus:outline-none focus:border-cyan-400 focus:ring-4 focus:ring-cyan-400/10";
@@ -329,14 +388,15 @@ export function AssigneePicker({ desk, value, onChange, label, labelCls, inputCl
       <label className={labelCls || "text-[11px] font-black text-slate-500 uppercase tracking-wide"}>
         {label || (desk === 'it' ? 'Who in IT should handle this?' : 'Which admin should handle this?')}
       </label>
-      <select className={cls} value={value} onChange={e => onChange(e.target.value)} required>
-        <option value="" disabled>Choose a person…</option>
+      <select className={cls} value={value} onChange={e => onChange(e.target.value)} required disabled={waiting}>
+        <option value="" disabled>{waiting ? 'Choose HO or Plant first…' : 'Choose a person…'}</option>
         {people.map(p => <option key={p.email} value={p.email}>{p.name}</option>)}
       </select>
       {err && <p className="text-[11px] text-rose-600 mt-1">{err}</p>}
-      {!err && !people.length && (
+      {!err && !waiting && !people.length && (
         <p className="text-[11px] text-amber-600 mt-1">
-          Nobody is set up on this desk yet — a Super Admin adds them under Manage.
+          {location ? `Nobody is set up for ${LOCATION_LABEL[location]} on this desk yet`
+                    : 'Nobody is set up on this desk yet'} — a Super Admin adds them under Manage.
         </p>
       )}
     </div>

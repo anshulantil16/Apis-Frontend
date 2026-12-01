@@ -131,7 +131,13 @@ export default function App() {
 }
 
 function Workspace({ session }: { session: { user: PortalUser; signOut: () => void } }) {
-  const [view, setView] = useState<AppView>(APP_MODE === 'appraisal' ? 'appraisal' : 'home');
+  const [view, setView] = useState<AppView>(
+    APP_MODE === 'appraisal' ? 'appraisal'
+      // ?helpdeskNoticeTest=1 opens Help Desk with pretend notifications.
+      : new URLSearchParams(window.location.search).get('helpdeskNoticeTest') === '1' ? 'helpdesk'
+      // ?helpdeskLocationTest=1|admin|it opens Help Desk with a pretend HO / Plant roster.
+      : ['1', 'admin', 'it'].includes(new URLSearchParams(window.location.search).get('helpdeskLocationTest') || '') ? 'helpdesk'
+      : 'home');
 
   // Centralised so every navigation path — shell sidebar, ⌘K palette, or a
   // click inside a page's own content (hero button, quick-access grid) —
