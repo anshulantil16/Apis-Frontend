@@ -2111,6 +2111,15 @@ function TeamManage({ session }: { session: Session }) {
       setNewAdmin(''); loadAdmins();
     } catch (e2) { setErr(e2 instanceof Error ? e2.message : 'Failed'); }
   };
+  /* HO or Plant: which requests this person is offered for (IT tickets
+     and admin requests ask where they are from; room bookings are HO). */
+  const setLocation = async (id: number, location: string) => {
+    setErr('');
+    const r = await rpFetch(`${API}/admins/`, { method: 'PATCH', body: JSON.stringify({ id, location }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) setErr(d.error || 'Could not set the location.');
+    loadAdmins();
+  };
   const removeAdmin = async (id: number) => {
     await rpFetch(`${API}/admins/?id=${id}&email=${encodeURIComponent(session.email)}`, { method: 'DELETE' });
     loadAdmins();
@@ -2170,6 +2179,14 @@ function TeamManage({ session }: { session: Session }) {
                 </div>
                 <p className="text-[10px] text-slate-400">added by {a.added_by || '—'}</p>
               </div>
+              <select value={a.location || ''} onChange={e => setLocation(a.id, e.target.value)}
+                title="Which requests this person handles: HO or Plant"
+                className={`px-2 py-1.5 rounded-lg border text-[11px] font-black flex-shrink-0
+                  ${a.location ? 'bg-white border-cyan-200 text-cyan-700' : 'bg-amber-50 border-amber-200 text-amber-700'}`}>
+                <option value="">Location not set</option>
+                <option value="ho">HO</option>
+                <option value="plant">Plant</option>
+              </select>
               <button onClick={() => removeAdmin(a.id)}
                 className="p-2 rounded-lg text-slate-300 hover:text-rose-600 hover:bg-rose-50 transition-all">
                 <Trash2 className="w-3.5 h-3.5" />

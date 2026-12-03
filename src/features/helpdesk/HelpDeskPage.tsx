@@ -7,8 +7,9 @@ import {
 import {
   API, _API_BASE, RP_STYLES, type Session, loadSession, saveSession, clearSession,
   ROLE_LABEL, Reveal, Panel, Skel, Empty, StatusPill, PURPOSE_LABEL, PURPOSE_COLOUR,
-  CATEGORY_LABEL, CATEGORY_COLOUR, URGENCY_LABEL, REQUEST_STATUS_BADGE, fmtDate, isoLocal, rpFetch, AssigneePicker, to12, span12} from './HelpDeskShared';
+  CATEGORY_LABEL, CATEGORY_COLOUR, URGENCY_LABEL, REQUEST_STATUS_BADGE, fmtDate, isoLocal, rpFetch, AssigneePicker, LocationPicker, LOCATION_TEST, LOCATION_TEST_TAB, type Location, to12, span12} from './HelpDeskShared';
 import { HelpDeskLogin } from './HelpDeskLogin';
+import { HelpDeskNotices } from './HelpDeskNotices';
 import { useAssistantIntent } from '../assistant/intent';
 import { IT_ISSUES, type ItIssue } from '../assistant/itIssues';
 import { ApprovalsPanel, CalendarPanel, SuperAdminPanel } from './HelpDeskAdminPanels';
@@ -219,6 +220,7 @@ function BookingModal({ room, rooms, session, onClose, onDone }: {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!assignee) { setErr('Choose which admin should handle this.'); return; }
+    if (LOCATION_TEST) { setErr('Test mode: nothing is sent.'); return; }
     setBusy(true); setErr(''); setConflict(null);
     try {
       const res = await rpFetch(`${API}/bookings/`, {
@@ -310,7 +312,12 @@ function BookingModal({ room, rooms, session, onClose, onDone }: {
                 {Object.entries(PURPOSE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
             </div>
-            <AssigneePicker desk="admin" value={assignee} onChange={setAssignee}
+            {/* The conference rooms are at Head Office: booking is for HO,
+                and only HO admins are offered (the server checks the same). */}
+            <div className="rounded-xl bg-cyan-50 border border-cyan-100 px-3 py-2 text-[11.5px] font-semibold text-cyan-800">
+              Conference room booking is for <b>HO (Head Office)</b> users only.
+            </div>
+            <AssigneePicker desk="admin" value={assignee} onChange={setAssignee} location="ho"
               labelCls="block text-[10px] font-black uppercase tracking-widest text-cyan-700/70 mb-1.5"
               inputCls={inputCls} />
             <div>
@@ -380,6 +387,7 @@ function AdminTicketForm({ session, onDone }: { session: Session; onDone: () => 
   const [neededBy, setNeededBy] = useState('');
   const [department, setDepartment] = useState('');
   const [name, setName] = useState(session.name || '');
+  const [location, setLocation] = useState<'' | Location>('');
   const [assignee, setAssignee] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -390,14 +398,16 @@ function AdminTicketForm({ session, onDone }: { session: Session; onDone: () => 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!itemName.trim()) { setErr('What do you need?'); return; }
+    if (!location) { setErr('Choose HO or Plant.'); return; }
     if (!assignee) { setErr('Choose which admin should handle this.'); return; }
+    if (LOCATION_TEST) { setErr('Test mode: nothing is sent.'); return; }
     setBusy(true); setErr('');
     try {
       const res = await rpFetch(`${API}/resource-requests/`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: session.email, requested_by_name: name, category, item_name: itemName,
-          assigned_to_email: assignee,
+          assigned_to_email: assignee, location,
           quantity, urgency, reason, needed_by: neededBy || null, department,
         }),
       });
@@ -441,7 +451,10 @@ function AdminTicketForm({ session, onDone }: { session: Session; onDone: () => 
           {Object.entries(CATEGORY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
       </div>
+      <LocationPicker value={location} onChange={setLocation}
+        labelCls={deskLabelCls} inputCls={deskInputCls} />
       <AssigneePicker desk="admin" value={assignee} onChange={setAssignee}
+        location={location} needLocation
         labelCls={deskLabelCls} inputCls={deskInputCls} />
       <div>
         <label className={deskLabelCls}>Quantity</label>
@@ -518,6 +531,7 @@ function ItTicketForm({ session, onDone, issue }: { session: Session; onDone: ()
     relatedTo: TICKET_RELATED_TO_OPTIONS.includes(issue.relatedTo) ? issue.relatedTo : blank.relatedTo,
   });
   const [files, setFiles] = useState<File[]>([]);
+  const [location, setLocation] = useState<'' | Location>('');
   const [assignee, setAssignee] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -528,7 +542,9 @@ function ItTicketForm({ session, onDone, issue }: { session: Session; onDone: ()
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.subject.trim() || !form.description.trim()) { setErr('Subject and description are required.'); return; }
+    if (!location) { setErr('Choose HO or Plant.'); return; }
     if (!assignee) { setErr('Choose who in IT should handle this.'); return; }
+    if (LOCATION_TEST) { setErr('Test mode: nothing is sent.'); return; }
     setBusy(true); setErr('');
     try {
       // multipart, not JSON — attachments are real files now (see
@@ -542,6 +558,7 @@ function ItTicketForm({ session, onDone, issue }: { session: Session; onDone: ()
       fd.append('description', form.description);
       fd.append('related_to', form.relatedTo);
       fd.append('assigned_to_email', assignee);
+      fd.append('location', location);
       files.forEach(f => fd.append('attachments', f));
       const res = await rpFetch(`${API}/tickets/`, { method: 'POST', body: fd });
       const d = await res.json();
@@ -589,7 +606,10 @@ function ItTicketForm({ session, onDone, issue }: { session: Session; onDone: ()
           {TICKET_CATEGORY_OPTIONS.map(c => <option key={c} value={c}>{TICKET_CATEGORY_LABEL[c]}</option>)}
         </select>
       </div>
+      <LocationPicker value={location} onChange={setLocation}
+        labelCls={deskLabelCls} inputCls={deskInputCls} />
       <AssigneePicker desk="it" value={assignee} onChange={setAssignee}
+        location={location} needLocation
         labelCls={deskLabelCls} inputCls={deskInputCls} />
       <div>
         <label className={deskLabelCls}>Priority</label>
@@ -675,7 +695,9 @@ function SupportDeskModal({ session, onClose, onDone, initialTab, issue }: {
   /* Fills the IT ticket form in (from Ask APIS). */
   issue?: ItIssue;
 }) {
-  const canAdminTicket = session.role !== 'admin';
+  // Admins do not raise admin tickets -- except in the location test, so
+  // the form can be seen from an admin account.
+  const canAdminTicket = session.role !== 'admin' || LOCATION_TEST_TAB === 'admin';
   const canItTicket = session.role !== 'it_support';
   const showTabs = canAdminTicket && canItTicket;
   const [deskTab, setDeskTab] = useState<'admin' | 'it'>(
@@ -799,7 +821,9 @@ function MyRequestsPanel({ session, refreshKey }: { session: Session; refreshKey
         // own — see REQUEST_STATUS_BADGE in HelpDeskShared.tsx. Only
         // cancellable while still pending (once IT Support triages it,
         // only they drive it forward — same rule the backend enforces).
-        const cancellable = isTicket ? row.status === 'pending' : (row.status === 'pending' || row.status === 'approved');
+        // Pending or approved, for every kind: an IT ticket approved but not
+        // yet started can be withdrawn too (the server allows the same).
+        const cancellable = row.status === 'pending' || row.status === 'approved';
         return (
           <Reveal key={`${row.kind}-${row.id}`} delay={i * 40}>
             <div className="flex items-center gap-3 rounded-xl bg-white border border-slate-200 p-3.5">
@@ -884,9 +908,10 @@ export function HelpDeskPage(_props: { onNavigateBack?: () => void } = {}) {
   const [loading, setLoading] = useState(true);
   const [bookRoom, setBookRoom] = useState<any>(null);
   const [showBooking, setShowBooking] = useState(false);
-  const [showSupportDesk, setShowSupportDesk] = useState(false);
+  // ?helpdeskLocationTest=admin|it opens the Support Ticket form on that tab.
+  const [showSupportDesk, setShowSupportDesk] = useState(!!LOCATION_TEST_TAB);
   /* Which Support Desk tab to open on - set by Ask APIS. */
-  const [deskStartTab, setDeskStartTab] = useState<'admin' | 'it' | undefined>(undefined);
+  const [deskStartTab, setDeskStartTab] = useState<'admin' | 'it' | undefined>(LOCATION_TEST_TAB ?? undefined);
   /* An IT problem Ask APIS recognised, to fill the ticket form in with. */
   const [deskIssue, setDeskIssue] = useState<ItIssue | undefined>(undefined);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -1047,6 +1072,8 @@ export function HelpDeskPage(_props: { onNavigateBack?: () => void } = {}) {
                          hover:-translate-y-0.5 transition-all">
               <Headphones className="w-3.5 h-3.5" />Support Ticket
             </button>
+            {/* Cancellations that concern this person (roompulse/notices.py). */}
+            <HelpDeskNotices />
             <div className="flex items-center gap-2 pl-1">
               <div className="hidden sm:block text-right leading-none">
                 <p className="text-[11px] font-black text-slate-700">{session.name || session.email.split('@')[0]}</p>
