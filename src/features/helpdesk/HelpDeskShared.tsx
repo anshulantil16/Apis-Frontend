@@ -319,6 +319,7 @@ const TEST_ROSTER: Record<'it' | 'admin', DeskPerson[]> = {
     { email: 'test-ho-admin-1', name: 'Kanchan Juneja', location: 'ho' },
     { email: 'test-ho-admin-2', name: 'Shobhit Verma', location: 'ho' },
     { email: 'test-plant-admin-1', name: 'Amandeep', location: 'plant' },
+    { email: 'test-plant-admin-2', name: 'Praveen Sharma', location: 'plant' },
   ],
 };
 
