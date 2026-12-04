@@ -139,6 +139,8 @@ function Workspace({ session }: { session: { user: PortalUser; signOut: () => vo
       : new URLSearchParams(window.location.search).get('tool') === 'sign-ins' ? 'sign-ins'
       // ?helpdeskNoticeTest=1 opens Help Desk with pretend notifications.
       : new URLSearchParams(window.location.search).get('helpdeskNoticeTest') === '1' ? 'helpdesk'
+      // ?helpdeskOverdueTest=1 opens Help Desk with pretend "not resolved in 2 days" alerts.
+      : new URLSearchParams(window.location.search).get('helpdeskOverdueTest') === '1' ? 'helpdesk'
       // ?helpdeskLocationTest=1|admin|it opens Help Desk with a pretend HO / Plant roster.
       : ['1', 'admin', 'it'].includes(new URLSearchParams(window.location.search).get('helpdeskLocationTest') || '') ? 'helpdesk'
       : 'home');
