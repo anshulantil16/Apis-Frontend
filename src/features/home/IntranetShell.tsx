@@ -162,8 +162,10 @@ function MyProfileCard({ onClose }: { onClose: () => void }) {
             <rect width="100%" height="100%" fill="url(#ih-comb-profile)" />
           </svg>
 
-          <button onClick={onClose} title="Close"
-            className="absolute top-4 right-4 w-7 h-7 rounded-lg bg-white/25 hover:bg-white/40
+          {/* z-10: the name row below is `relative` and later in the DOM, so
+              without it that row is painted over this button and eats the click. */}
+          <button onClick={onClose} title="Close" aria-label="Close"
+            className="absolute top-4 right-4 z-10 w-7 h-7 rounded-lg bg-white/25 hover:bg-white/40
                        ring-1 ring-white/30 text-white grid place-items-center transition-all">
             <X className="w-4 h-4" />
           </button>

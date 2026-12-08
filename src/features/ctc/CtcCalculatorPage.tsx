@@ -33,7 +33,8 @@ const COLUMNS: { label: string; render: (c: CtcUpload['candidates'][number]) => 
   { label: 'Cadre',          render: c => c.cadre || '—' },
   { label: 'Grade',          render: c => c.grade || '—' },
   { label: 'Designation',    render: c => c.designation || '—' },
-  { label: 'Children',       render: c => String(c.numberOfChildren ?? 0) },
+  /* In-hand / take home per month, worked out by the server exactly as the PDF does. */
+  { label: 'In-Hand (Monthly)', render: c => (c.takeHome == null ? '—' : inr.format(c.takeHome)), align: 'right' },
   { label: 'Work Location',  render: c => c.workLocation || '—' },
   { label: 'CTC (Annual)',   render: c => (c.ctcCorrected
       ? `${fmtCtc(c.ctc)} → ${fmtCtc(c.ctcCorrected)} ⚠`

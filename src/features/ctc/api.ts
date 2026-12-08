@@ -22,6 +22,9 @@ export interface CtcCandidate {
   /* Set when the CTC entered is below the work location's minimum wage: the
      annual CTC the break-up and PDF use instead. */
   ctcCorrected?: string | null;
+  /* In-hand / take home (Gross Earnings less PF), as on the PDF; null when the
+     row can't be calculated. Older backends leave it off. */
+  takeHome?: number | null; takeHomeAnnual?: number | null;
 }
 
 export interface CtcUpload {
