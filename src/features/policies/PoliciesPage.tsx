@@ -38,14 +38,20 @@ import { useAssistantIntent } from '../assistant/intent';
 const POLICIES_API = `${apiBase()}/api/policies`;
 const ACCEPTED_FILES = '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx';
 
-/* Who signs a document off is one of these four. Who reviews it is Human
+/* Who reviews a document is Human
    Resources or any Head of Department on the APIS Tree — read from the
    tree's own list, so it follows the tree when a HOD changes. */
-const APPROVERS = ['Managing Director', 'Amit Anand', 'Vimal Anand', 'Pankaj Tripathi'];
 const REVIEWERS: { id: string; name: string; department?: string }[] = [
   { id: 'human-resources', name: 'Human Resources' },
   ...hods,
 ];
+/* Approved By offers the four sign-off names first, then everyone in the
+   Reviewed By list (Human Resources and every HOD), each name once. */
+const APPROVERS: { id: string; name: string; department?: string }[] = [
+  ...['Managing Director', 'Amit Anand', 'Vimal Anand', 'Pankaj Tripathi']
+    .map(name => ({ id: `approver-${name}`, name })),
+  ...REVIEWERS,
+].filter((p, i, all) => all.findIndex(q => q.name === p.name) === i);
 
 /* Real files dropped in public/Policies/ — served as static assets and part
    of the build, so they sit beside the uploaded documents and can't be
@@ -124,7 +130,7 @@ const singularOf = (label: string) => CATEGORY_CARDS.find(c => c.label === label
 /* The Employee Referral form's department list (ReferralFormPopup.tsx), plus
    P & C and Admin — the departments the existing policies are filed under,
    so a new policy can be filed alongside them. */
-const DEPARTMENTS = ['P & C', 'Admin', 'Sales', 'Marketing', 'HR', 'Finance', 'Operations', 'IT', 'Production', 'Other'];
+const DEPARTMENTS = ['P & C', 'Admin', 'BEX', 'Sales', 'Marketing', 'HR', 'Finance', 'Operations', 'IT', 'Production', 'Other'];
 
 interface PolicyRow {
   doc: string; category: string; version: number; pages?: number | null;
@@ -857,7 +863,11 @@ export function PoliciesPage() {
                                outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-100 transition-all
                                ${newApprovedBy ? 'text-slate-800' : 'text-slate-400'}`}>
                     <option value="" disabled>Select approver…</option>
-                    {APPROVERS.map(n => <option key={n} value={n} className="text-slate-800">{n}</option>)}
+                    {APPROVERS.map(h => (
+                      <option key={h.id} value={h.name} className="text-slate-800">
+                        {h.department ? `${h.name} — ${h.department}` : h.name}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>
