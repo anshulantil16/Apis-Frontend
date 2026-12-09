@@ -3,7 +3,9 @@
  *
  * The questions are the Help Desk's "Raise IT Ticket" form
  * (helpdesk/HelpDeskPage.tsx) with the same choices: subject, description,
- * category, who in IT handles it, priority, and what it is related to.
+ * category, what it is related to, priority, department, HO or Plant, and
+ * who in IT handles it - offered only the people for the site picked, as
+ * the form does (the server's assignment.resolve() refuses anyone else).
  * Attachments are the one thing left to the form - a chat has nowhere to
  * drop a screenshot. An Admin request is the "Request an item" form: what is
  * needed, category, quantity, urgency, when by, why, and which admin.
@@ -11,9 +13,12 @@
  * Help Desk's own views). */
 import { TICKET_CATEGORY_LABEL, TICKET_RELATED_TO_OPTIONS } from '../helpdesk/HelpDeskTickets';
 import { CATEGORY_LABEL, URGENCY_LABEL } from '../helpdesk/HelpDeskShared';
-import { oneOf, parseDate, showDate, text, type Field } from './tadaChat';
+import { DEPARTMENTS } from '../policies/departments';
+import { oneOf, parseDate, showDate, text, type Answers, type Field } from './tadaChat';
 
-export interface Staff { email: string; name: string }
+/* location: 'ho' | 'plant', or '' when the Super Admin has not set one yet
+   (such a person takes work for either site). */
+export interface Staff { email: string; name: string; location?: string }
 export type Desk = 'it' | 'admin';
 
 const CATEGORIES = Object.entries(TICKET_CATEGORY_LABEL);
@@ -29,8 +34,39 @@ const byLabel = (pairs: readonly (readonly [string, string])[]) => (t: string) =
 const label = (pairs: readonly (readonly [string, string])[]) => (v: string) =>
   pairs.find(p => p[0] === v)?.[1] ?? v;
 
+const LOCATIONS = [['ho', 'HO'], ['plant', 'Plant']] as const;
+
+const locationField: Field = {
+  key: 'location', label: 'Location', ask: () => 'Is this for HO or the Plant?',
+  chips: () => LOCATIONS.map(l => l[1]), parse: byLabel(LOCATIONS), show: label(LOCATIONS),
+};
+
+const departmentField: Field = {
+  key: 'department', label: 'Department', optional: true, ask: () => 'Your department? (optional)',
+  chips: () => DEPARTMENTS, parse: oneOf(DEPARTMENTS),
+};
+
+/* Who handles it: only the people for the site picked (or with none set). */
+function assigneeField(staff: Staff[], deskName: string, question: string): Field {
+  const forSite = (a: Answers) => staff
+    .filter(s => !s.location || !a.location || s.location === a.location)
+    .map(s => [s.email, s.name] as const);
+  return {
+    key: 'assigned_to_email', label: 'Handled by', ask: () => question,
+    chips: a => forSite(a).map(p => p[1]),
+    parse: (t, a) => {
+      const people = forSite(a);
+      if (!people.length) return { error: `Nobody in ${deskName} is set up for that location yet. Change the location on the summary, or tell the Help Desk admin.` };
+      const r = byLabel(people)(t);
+      if ('value' in r) return r;
+      const hit = people.find(p => p[0].toLowerCase() === t.trim().toLowerCase());
+      return hit ? { value: hit[0] } : { error: `Please pick someone from ${deskName}: ${people.map(p => p[1]).join(', ')}.` };
+    },
+    show: label(staff.map(s => [s.email, s.name] as const)),
+  };
+}
+
 export function ticketFields(staff: Staff[]): Field[] {
-  const people = staff.map(s => [s.email, s.name] as const);
   return [
     { key: 'subject', label: 'Subject', ask: () => 'In one line, what’s the problem? (this becomes the ticket’s subject)',
       parse: text(5) },
@@ -43,21 +79,14 @@ export function ticketFields(staff: Staff[]): Field[] {
     { key: 'priority', label: 'Priority',
       ask: () => 'How urgent is it? Critical is for work stopped entirely.',
       chips: () => PRIORITIES.map(p => p[1]), parse: byLabel(PRIORITIES), show: label(PRIORITIES) },
-    { key: 'assigned_to_email', label: 'Handled by', ask: () => 'Who in IT should handle it?',
-      chips: () => people.map(p => p[1]),
-      parse: t => {
-        const r = byLabel(people)(t);
-        if ('value' in r) return r;
-        const hit = people.find(p => p[0].toLowerCase() === t.trim().toLowerCase());
-        return hit ? { value: hit[0] } : { error: `Please pick someone from IT: ${people.map(p => p[1]).join(', ')}.` };
-      },
-      show: label(people) },
+    departmentField,
+    locationField,
+    assigneeField(staff, 'IT', 'Who in IT should handle it?'),
   ];
 }
 
 /* The Admin request form, for the other desk. */
 export function adminFields(staff: Staff[]): Field[] {
-  const people = staff.map(s => [s.email, s.name] as const);
   const categories = Object.entries(CATEGORY_LABEL);
   const urgencies = Object.entries(URGENCY_LABEL);
   return [
@@ -79,16 +108,9 @@ export function adminFields(staff: Staff[]): Field[] {
       },
       show: showDate },
     { key: 'reason', label: 'Reason', optional: true, ask: () => 'Why do you need it? (optional)', parse: text(2) },
-    { key: 'department', label: 'Department', optional: true, ask: () => 'Your department? (optional)', parse: text(2) },
-    { key: 'assigned_to_email', label: 'Handled by', ask: () => 'Which admin should handle it?',
-      chips: () => people.map(p => p[1]),
-      parse: t => {
-        const r = byLabel(people)(t);
-        if ('value' in r) return r;
-        const hit = people.find(p => p[0].toLowerCase() === t.trim().toLowerCase());
-        return hit ? { value: hit[0] } : { error: `Please pick someone from Admin: ${people.map(p => p[1]).join(', ')}.` };
-      },
-      show: label(people) },
+    departmentField,
+    locationField,
+    assigneeField(staff, 'Admin', 'Which admin should handle it?'),
   ];
 }
 
