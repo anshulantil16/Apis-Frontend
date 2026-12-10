@@ -24,7 +24,7 @@ const EMPTY = {
   qualification: '', institute: '',
   experience_years: '', experience_areas: '', previous_companies: '',
   last_domain: '', last_company: '', last_role: '',
-  email: '', mobile: '', hr_buddy: '', office_city: 'Delhi, India',
+  email: '', mobile: '', hr_buddy: '',
   custom_body: '',
 };
 type Form = typeof EMPTY;
@@ -64,6 +64,25 @@ function Area({ label, value, onChange, ph = '', rows = 3, hint = '' }: {
         onChange={e => onChange(e.target.value)}
         className={`${INPUT_CLS} resize-y leading-relaxed`} />
       {hint && <p className="text-[11px] text-slate-400 mt-1">{hint}</p>}
+    </div>
+  );
+}
+
+
+function Select({ label, value, onChange, options, req = false, placeholder = '' }: {
+  label: string; value: string; onChange: (v: string) => void;
+  options: string[]; req?: boolean; placeholder?: string;
+}) {
+  return (
+    <div>
+      <label className={LABEL_CLS}>{label}{req && <span className="text-rose-500"> *</span>}</label>
+      <select value={value} onChange={e => onChange(e.target.value)} className={INPUT_CLS}>
+        <option value="">{placeholder || '— select —'}</option>
+        {/* A value that is not on the list (an older record, or a prefill from
+            a spreadsheet) is shown rather than silently swapped for blank. */}
+        {value && !options.includes(value) && <option value={value}>{value}</option>}
+        {options.map(o => <option key={o} value={o}>{o}</option>)}
+      </select>
     </div>
   );
 }
@@ -344,7 +363,21 @@ function AnnouncementForm({ onDone }: { onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [result, setResult] = useState<any>(null);
+  const [departments, setDepartments] = useState<string[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  /* The department list is the company's, held in the backend and served
+     here, so the form and the records cannot drift into three spellings of
+     "Export". A failed fetch leaves the select holding whatever the record
+     already had rather than blanking it. */
+  useEffect(() => {
+    let alive = true;
+    apiFetch(`${API}/options/`)
+      .then(r => r.ok ? r.json() : null)
+      .then(d => { if (alive && d?.departments) setDepartments(d.departments); })
+      .catch(() => { /* offline — the rest of the form still works */ });
+    return () => { alive = false; };
+  }, []);
 
   const set = (k: keyof Form, v: string) => setForm(f => ({ ...f, [k]: v }));
   const F = (label: string, k: keyof Form,
@@ -479,13 +512,13 @@ function AnnouncementForm({ onDone }: { onDone: () => void }) {
               </select>
             </div>
             {F('Designation', 'designation', { req: true, ph: 'Manager- Export' })}
-            {F('Department', 'department', { ph: 'Export' })}
+            <Select label="Department" value={form.department}
+              onChange={v => set('department', v)} options={departments} />
             {F('Announcement Date', 'letter_date', { type: 'date' })}
             {F('Effective From', 'effective_date', { type: 'date' })}
             {F('Based In', 'location', { ph: 'Delhi' })}
             {F('Reports To', 'reports_to', { ph: 'Mr. Ershad - HOD Export' })}
             {F('Employee Code', 'employee_code', { ph: 'Optional — for your records' })}
-            {F('Office (footer)', 'office_city', { ph: 'Delhi, India' })}
           </div>
         </section>
 
