@@ -102,6 +102,7 @@ function AnimatedCount({ value, durationMs }: { value: number | string; duration
    hover and batches its writes, where this file's old private copy
    measured inside every mousemove and forced a synchronous layout. */
 import { onSpotlightMove, onTilt3dMove, onTilt3dLeave } from '../../ui';
+import { DEPARTMENTS } from './departments';
 
 interface CategoryCard {
   label: string; icon: ComponentType<{ className?: string }>;
@@ -127,10 +128,6 @@ const CATEGORY_CARDS: CategoryCard[] = [
    Must match PolicyDocument.CATEGORY_CHOICES on the backend. */
 const CATEGORY_LABELS = CATEGORY_CARDS.map(c => c.label);
 const singularOf = (label: string) => CATEGORY_CARDS.find(c => c.label === label)?.singular ?? 'Document';
-/* The Employee Referral form's department list (ReferralFormPopup.tsx), plus
-   P & C and Admin — the departments the existing policies are filed under,
-   so a new policy can be filed alongside them. */
-const DEPARTMENTS = ['P & C', 'Admin', 'BEX', 'Sales', 'Marketing', 'HR', 'Finance', 'Operations', 'IT', 'Production', 'Other'];
 
 interface PolicyRow {
   doc: string; category: string; version: number; pages?: number | null;

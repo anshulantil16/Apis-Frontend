@@ -18,6 +18,7 @@ import {
   TICKET_CATEGORY_LABEL, TICKET_RELATED_TO_OPTIONS, TICKET_PRIORITY_META,
   ticketPriorityMeta, fmtTicketWhen,
 } from './HelpDeskTickets';
+import { DEPARTMENTS } from '../policies/departments';
 
 type Tab = 'rooms' | 'mine' | 'approvals' | 'calendar' | 'manage';
 
@@ -478,7 +479,10 @@ function AdminTicketForm({ session, onDone }: { session: Session; onDone: () => 
       </div>
       <div>
         <label className={deskLabelCls}>Department</label>
-        <input value={department} onChange={e => setDepartment(e.target.value)} placeholder="Sales" className={deskInputCls} />
+        <select value={department} onChange={e => setDepartment(e.target.value)} className={deskInputCls}>
+          <option value="">Choose department</option>
+          {DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
+        </select>
       </div>
       <div>
         <label className={deskLabelCls}>Needed by (optional)</label>
@@ -533,6 +537,7 @@ function ItTicketForm({ session, onDone, issue }: { session: Session; onDone: ()
   const [files, setFiles] = useState<File[]>([]);
   const [location, setLocation] = useState<'' | Location>('');
   const [assignee, setAssignee] = useState('');
+  const [department, setDepartment] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [result, setResult] = useState<{ status: string; message: string; ticket: SupportTicket } | null>(null);
@@ -559,6 +564,7 @@ function ItTicketForm({ session, onDone, issue }: { session: Session; onDone: ()
       fd.append('related_to', form.relatedTo);
       fd.append('assigned_to_email', assignee);
       fd.append('location', location);
+      fd.append('department', department);
       files.forEach(f => fd.append('attachments', f));
       const res = await rpFetch(`${API}/tickets/`, { method: 'POST', body: fd });
       const d = await res.json();
@@ -623,6 +629,13 @@ function ItTicketForm({ session, onDone, issue }: { session: Session; onDone: ()
           {TICKET_RELATED_TO_OPTIONS.map(c => <option key={c} value={c}>{c}</option>)}
         </select>
       </div>
+      <div>
+        <label className={deskLabelCls}>Department</label>
+        <select value={department} onChange={e => setDepartment(e.target.value)} className={deskInputCls}>
+          <option value="">Choose department</option>
+          {DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
+        </select>
+      </div>
       <div className="sm:col-span-2">
         <label className={deskLabelCls}>Attachments <span className="text-slate-400 normal-case font-semibold">(optional)</span></label>
         {/* Shallower than it was: at full width it does not need the height
@@ -661,7 +674,7 @@ function ItTicketForm({ session, onDone, issue }: { session: Session; onDone: ()
       )}
 
       <div className="sm:col-span-2 flex items-center gap-3">
-        <button type="button" onClick={() => { setForm(blank); setFiles([]); setErr(''); }}
+        <button type="button" onClick={() => { setForm(blank); setFiles([]); setDepartment(''); setErr(''); }}
           className="flex items-center gap-1.5 px-4 py-3 rounded-xl border border-slate-200 text-slate-500
                      text-[12.5px] font-black hover:bg-slate-50 transition-all flex-shrink-0">
           <RotateCcw className="w-3.5 h-3.5" />Reset
