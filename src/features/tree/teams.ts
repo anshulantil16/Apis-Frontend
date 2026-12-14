@@ -207,7 +207,7 @@ export const SUB_TREES: Record<string, TeamMember[]> = {
             {
               name: 'Sanjeev Kumar', role: 'M1- AM- HO',
               reports: [
-                { name: 'Executive', role: 'Vacant' },
+                { name: 'Ashish', role: 'O5- Sr. Executive- HO' },
               ],
             },
           ],
@@ -224,6 +224,7 @@ export const SUB_TREES: Record<string, TeamMember[]> = {
               name: 'Krishna Kumar', key: 'Krishna', role: 'M1- AM- HO',
               reports: [
                 { name: 'K Vinay', key: 'K. Vinay', role: 'O4- Executive- SFA & Analytics- HO' },
+                { name: 'Abhishek', role: 'O5- Sr. Executive- HO' },
               ],
             },
           ],
@@ -272,6 +273,7 @@ export const SUB_TREES: Record<string, TeamMember[]> = {
   // seat. Added to FLAT_TREE_IDS above. A vacant seat needs a distinct name
   // (grade folded in) since every flat-tree card is keyed by name.
   'ershad-alam': [
+    { name: 'Mahboob Yazdani', role: 'M3- Manager- Export' },
     { name: 'Vacant (M1-AM)', role: 'M1- AM', location: 'HO' },
     { name: 'Pratik Rai', role: 'O5- Sr. Executive- Export', location: 'HO' },
     { name: 'Gholam Yahya', key: 'Gholam', role: 'M1- AM', location: 'HO' },
