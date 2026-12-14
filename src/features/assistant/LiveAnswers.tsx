@@ -17,7 +17,7 @@ import {
   APIS_FACTS, APIS_GLANCE, APIS_MISSION_POINTS, APIS_VISION, COMPANY_MILESTONES, PACK_SIZES, QUICK_ACCESS,
   SOCIAL_LINKS, dailyQuote, formatRelativeTime, getRecentToolsWithTime, useVacancies, type OurProduct,
 } from '../home/IntranetHomeShared';
-import { API, REQUEST_STATUS_BADGE, loadSession, to12, type Session } from '../helpdesk/HelpDeskShared';
+import { API, REQUEST_STATUS_BADGE, ensureSession, rpFetch, to12, type Session } from '../helpdesk/HelpDeskShared';
 import type { CompanyTopic, Extra } from './extras';
 import type { ItIssue } from './itIssues';
 import { AMBITIONBOX_HREF } from './links';
@@ -119,27 +119,41 @@ type Load<T> = { state: 'loading' } | { state: 'signin' } | { state: 'down' } | 
 
 class SignInNeeded extends Error {}
 
-async function deskGet(session: Session, path: string) {
-  const r = await fetch(`${API}${path}`, { headers: { 'X-AdminPulse-Session': session.token } });
+async function deskGet(path: string) {
+  // Through rpFetch, so a session handed over from the intranet dashboard --
+  // which has no Help Desk token of its own -- identifies itself the same way
+  // every other Help Desk call does. Reading session.token directly meant an
+  // empty header and a 401, i.e. "please sign in" on a page they were
+  // already signed in to. allowUnauthorised because a 401 here is answered
+  // with a sign-in prompt in place, not a page reload.
+  const r = await rpFetch(`${API}${path}`, {}, { allowUnauthorised: true });
   if (r.status === 401 || r.status === 403) throw new SignInNeeded();
   if (!r.ok) throw new Error(String(r.status));
   return r.json();
 }
 
-/* Reads from Help Desk once, on mount. */
+/* Reads from Help Desk once, on mount.
+ *
+ * The session comes from ensureSession, not from storage: somebody reading
+ * this from the dashboard may never have opened Help Desk itself, and used to
+ * be told to "sign in to Help Desk once" while signed in to the intranet two
+ * inches above. Only a person the intranet cannot identify -- or who has not
+ * been granted the tile -- still sees that. */
 function useDesk<T>(read: (s: Session) => Promise<T>): Load<T> {
-  const [session] = useState(loadSession);
-  const [load, setLoad] = useState<Load<T>>(session ? { state: 'loading' } : { state: 'signin' });
+  const [load, setLoad] = useState<Load<T>>({ state: 'loading' });
   useEffect(() => {
-    if (!session) return;
     let alive = true;
-    read(session)
-      .then(data => { if (alive) setLoad({ state: 'ok', data }); })
+    ensureSession()
+      .then(session => {
+        if (!alive) return;
+        if (!session) { setLoad({ state: 'signin' }); return; }
+        return read(session).then(data => { if (alive) setLoad({ state: 'ok', data }); });
+      })
       .catch(err => { if (alive) setLoad({ state: err instanceof SignInNeeded ? 'signin' : 'down' }); });
     return () => { alive = false; };
     // Once per answer: `read` is a fresh function each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session]);
+  }, []);
   return load;
 }
 
@@ -162,7 +176,7 @@ function MyRequests({ go, userEmail }: { go: Go; userEmail?: string }) {
   const load = useDesk(async s => {
     const mine = encodeURIComponent(s.email);
     const [b, r, t] = await Promise.all([
-      deskGet(s, `/bookings/?mine=${mine}`), deskGet(s, `/resource-requests/?mine=${mine}`), deskGet(s, `/tickets/?mine=${mine}`),
+      deskGet(`/bookings/?mine=${mine}`), deskGet(`/resource-requests/?mine=${mine}`), deskGet(`/tickets/?mine=${mine}`),
     ]);
     /* eslint-disable @typescript-eslint/no-explicit-any -- Help Desk's own rows are untyped too. */
     const rows: RequestRow[] = [
@@ -313,8 +327,8 @@ function ChatSignIn({ userEmail, onRows }: { userEmail?: string; onRows: (email:
 interface RoomRow { id: number; name: string; label?: string; status: string; capacity?: number; until?: string; next?: string; }
 
 function Rooms({ go }: { go: Go }) {
-  const load = useDesk(async (s): Promise<RoomRow[]> => {
-    const d = await deskGet(s, '/rooms/');
+  const load = useDesk(async (): Promise<RoomRow[]> => {
+    const d = await deskGet('/rooms/');
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     return (d.results ?? []).map((x: any): RoomRow => ({
       id: x.id, name: x.name, label: x.label, status: x.status, capacity: x.capacity, until: x.until, next: x.next_booking?.start_time,
