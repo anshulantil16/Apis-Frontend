@@ -30,9 +30,10 @@ interface State {
     fileName: string; uploadedBy: string; uploadedAt: string; rowCount: number;
   };
   expired: Customer[]; expiring: Customer[];
-  preview: { subject: string; text: string };
+  preview: { subject: string; text: string; html: string; from: string; to: string; toName: string };
+  devOnly: boolean;
   lastAuto: SendLog | null;
-  uploaded?: { rows: number; skipped: number; problems: string[] };
+  uploaded?: { rows: number; skipped: number; problems: string[]; blank: number };
 }
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -55,6 +56,7 @@ export function FssaiReminderPage() {
   const [tab, setTab] = useState<'expired' | 'expiring' | 'preview' | 'history'>('expired');
   const [q, setQ] = useState('');
   const [history, setHistory] = useState<SendLog[]>([]);
+  const [plain, setPlain] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const adopt = (d: State) => {
@@ -86,7 +88,9 @@ export function FssaiReminderPage() {
       const d = await call<State>('/upload/', { method: 'POST', body: fd });
       adopt(d);
       setTab(d.expired.length || !d.expiring.length ? 'expired' : 'expiring');
-      setNote(`Loaded ${d.uploaded?.rows ?? 0} customers from ${f.name}.`);
+      const blank = d.uploaded?.blank ?? 0;
+      setNote(`Loaded ${d.uploaded?.rows ?? 0} customers with an FSSAI end date from ${f.name}.`
+        + (blank ? ` ${blank} have no end date in the sheet and are not checked.` : ''));
     });
     if (fileRef.current) fileRef.current.value = '';
   };
@@ -110,7 +114,10 @@ export function FssaiReminderPage() {
       `Mail the FSSAI list to ${saved?.recipients.map(r => r.email).join(', ')} now?`)) return;
     run(mode, async () => {
       const d = await call<{ log: SendLog }>('/send/', { method: 'POST', body: JSON.stringify({ mode }) });
-      setNote(`Sent to ${d.log.recipients.join(', ')}.`);
+      setNote(st?.devOnly
+        ? `Done — but this computer has no mail account, so nothing left the machine. `
+          + `Open "Mail preview" to see exactly what ${d.log.recipients.join(', ')} will receive.`
+        : `Sent to ${d.log.recipients.join(', ')}.`);
       loadHistory();
     });
   };
@@ -199,9 +206,14 @@ export function FssaiReminderPage() {
                 {' '}{st.config.uploadedBy}, {st.config.uploadedAt}
               </p>
             )}
+            {!!st.uploaded?.blank && (
+              <p className="mt-2 text-[11px] text-slate-500">
+                {st.uploaded.blank} customer(s) have no FSSAI end date in the sheet — not checked.
+              </p>
+            )}
             {!!st.uploaded?.skipped && (
               <details className="mt-2 text-[11px] text-amber-700">
-                <summary className="cursor-pointer font-bold">{st.uploaded.skipped} row(s) skipped — end date unreadable</summary>
+                <summary className="cursor-pointer font-bold">{st.uploaded.skipped} row(s) skipped — end date is not a date</summary>
                 <ul className="mt-1 space-y-0.5 max-h-32 overflow-y-auto">
                   {st.uploaded.problems.map(p => <li key={p}>{p}</li>)}
                 </ul>
@@ -343,13 +355,43 @@ export function FssaiReminderPage() {
 
           {tab === 'preview' && (
             <div className="p-4">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Subject</p>
-              <p className="text-[13px] font-semibold text-slate-800 mb-3">{st.preview.subject}</p>
-              <pre className="ih-scroll-thin max-h-[60vh] overflow-auto whitespace-pre-wrap rounded-xl bg-slate-50 border border-slate-200
-                              p-4 text-[13px] leading-relaxed text-slate-800 font-sans">{st.preview.text}</pre>
-              <p className="text-[11px] text-slate-400 mt-2">
-                Shown for the first person on the list. The mail also carries a formatted table version.
-              </p>
+              <div className="flex items-center justify-between mb-3">
+                <p className="text-[12px] text-slate-500">
+                  How it looks in the inbox{st.preview.toName ? <> of <b className="text-slate-700">{st.preview.toName}</b></> : ''}.
+                  Each person gets their own copy.
+                </p>
+                <div className="flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-bold">
+                  {([['Formatted', false], ['Plain text', true]] as const).map(([l, v]) => (
+                    <button key={l} type="button" onClick={() => setPlain(v)}
+                      className={`px-2.5 py-1 rounded-md ${plain === v ? 'bg-white shadow text-slate-900' : 'text-slate-500'}`}>{l}</button>
+                  ))}
+                </div>
+              </div>
+              <div className="rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+                <div className="bg-slate-50 border-b border-slate-200 px-5 py-3.5">
+                  <p className="text-[16px] font-bold text-slate-900 leading-snug">{st.preview.subject}</p>
+                  <div className="flex items-center gap-2.5 mt-2.5">
+                    <span className="w-8 h-8 rounded-full bg-amber-500 text-white flex items-center justify-center text-[13px] font-black">A</span>
+                    <div className="text-[12px] leading-tight min-w-0">
+                      <p className="font-bold text-slate-800 truncate">APIS India <span className="font-normal text-slate-500">&lt;{st.preview.from || 'HR mail account'}&gt;</span></p>
+                      <p className="text-slate-500 truncate">to {st.preview.to || 'the people in step 2'}</p>
+                    </div>
+                  </div>
+                </div>
+                {plain ? (
+                  <pre className="ih-scroll-thin max-h-[60vh] overflow-auto whitespace-pre-wrap p-5 text-[13px] leading-relaxed text-slate-800 font-sans bg-white">{st.preview.text}</pre>
+                ) : (
+                  /* sandbox with no allowances: the mail's HTML is shown, never run */
+                  <iframe title="Mail preview" sandbox="" srcDoc={st.preview.html}
+                    className="w-full h-[60vh] bg-white block" />
+                )}
+              </div>
+              {st.devOnly && (
+                <p className="text-[11px] text-amber-700 mt-2">
+                  This computer has no mail account, so "Test to me" and "Send now" don't reach an inbox here.
+                  On QA they send for real.
+                </p>
+              )}
             </div>
           )}
 
