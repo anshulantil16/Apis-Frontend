@@ -3,4 +3,5 @@
 export { LettersGeneratorPage } from './LettersGeneratorPage';
 export { OfferLetterSimplePage } from './OfferLetterSimplePage';
 export { WarningLetterPage } from './WarningLetterPage';
+export { WelcomeAboardPage } from './WelcomeAboardPage';
 export { default as OfferLetterApprovalDashboard } from './OfferLetterApprovalDashboard';

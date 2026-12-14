@@ -249,6 +249,8 @@ export function useTicketChat(userEmail?: string) {
     if (busy) return;
     const a = { ...answers };
     delete a[key];
+    // A different site can mean a different person: ask who handles it again.
+    if (key === 'location') delete a.assigned_to_email;
     setAnswers(a);
     advance(fields, a);
   };

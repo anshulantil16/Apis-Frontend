@@ -2,10 +2,11 @@ import { useState, useEffect } from 'react';
 import { apiFetch } from '../portal/session';
 import {
   FileText, FileWarning, ArrowLeft, ArrowRight, BarChart3,
-  Mail, CheckCircle2, Layers, IndianRupee,
+  Mail, CheckCircle2, Layers, IndianRupee, PartyPopper,
 } from 'lucide-react';
 import { OfferLetterSimplePage } from './OfferLetterSimplePage';
 import { WarningLetterPage } from './WarningLetterPage';
+import { WelcomeAboardPage } from './WelcomeAboardPage';
 import { ArrearsPage } from '../arrears';
 import { TOOL_STYLES } from '../../Components/toolStyles';
 
@@ -18,7 +19,7 @@ import { apiBase } from '../../apiBase';
 const _API_BASE = apiBase();
 const PMS_API = `${_API_BASE}/api/pms`;
 
-type LetterKind = 'appraisal' | 'warning' | 'arrears';
+type LetterKind = 'appraisal' | 'warning' | 'arrears' | 'welcome';
 
 /* Add a new letter type by appending one entry here plus its page component —
    the hub cards, routing and stat lookups all key off this list. */
@@ -79,6 +80,20 @@ const LETTERS: {
     tagCls: 'bg-teal-50 text-teal-600 ring-teal-100',
     glow: 'rgba(20,184,166,.35)',
     statsPath: 'arrears',
+  },
+  {
+    id: 'welcome',
+    title: 'Welcome Aboard',
+    tag: 'Onboarding',
+    blurb: 'The new-joiner announcement, circulated to the company with their photograph.',
+    bullets: ['Photo & profile', 'Company-wide Bcc', 'Preview before sending'],
+    icon: PartyPopper,
+    bar: 'from-emerald-500 to-green-600',
+    hover: 'hover:border-emerald-300 hover:shadow-emerald-500/10',
+    iconWrap: 'bg-emerald-50 text-emerald-600 ring-emerald-100',
+    tagCls: 'bg-emerald-50 text-emerald-600 ring-emerald-100',
+    glow: 'rgba(16,185,129,.35)',
+    statsPath: 'welcome',
   },
 ];
 
@@ -145,7 +160,8 @@ export function LettersGeneratorPage({ onNavigateToApprovals }: Props) {
         </div>
         {active.id === 'appraisal' ? <OfferLetterSimplePage />
           : active.id === 'arrears' ? <ArrearsPage />
-          : <WarningLetterPage />}
+            : active.id === 'welcome' ? <WelcomeAboardPage />
+              : <WarningLetterPage />}
       </div>
     );
   }

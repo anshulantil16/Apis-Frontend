@@ -60,7 +60,7 @@ const VIEW_META: Record<AppView, { title: string; subtitle: string }> = {
   'goal-setting':    { title: 'Goal Setting',        subtitle: 'KRA & KPI agreement' },
   'eom':             { title: 'Employee of the Month', subtitle: 'Recognition' },
   'pms':             { title: 'PMS Simulator',       subtitle: 'Performance & Salary' },
-  'offer-letters':   { title: 'Letters Generator',   subtitle: 'Appraisal & Warning' },
+  'offer-letters':   { title: 'Letters Generator',   subtitle: 'Letters & announcements' },
   'offer-approvals': { title: 'Letter Approvals',    subtitle: 'Appraisal Letters' },
   'tada':            { title: 'TA/DA Portal',        subtitle: 'Travel & Allowance' },
   'salesiq':         { title: 'SalesIQ',             subtitle: 'Sales Intelligence' },

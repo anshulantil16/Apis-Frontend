@@ -19,9 +19,11 @@
    pop up for the person one step above whoever has them -- HO IT with
    Kunal -> Devender; other HO IT, HO admin and bookings -> Pankaj; Plant
    IT and admin -> Praveen. The server decides; everybody else gets an
-   empty list. The popup stays until "Got it" is clicked, and comes back on
-   every refresh or sign-in until the request is resolved. Nothing about it
-   is saved in the browser. Test: ?helpdeskOverdueTest=1. */
+   empty list. The popup comes back on every refresh or sign-in until "Got
+   it" is clicked. "Got it" is recorded on the server (overdue/ack/, per
+   person, per request), so those requests are never alerted to that person
+   again -- on any browser. Nothing about it is saved in the browser.
+   Test: ?helpdeskOverdueTest=1 (nothing is sent). */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -102,7 +104,7 @@ export function HelpDeskNotices() {
   const [open, setOpen] = useState(false);
   const [toast, setToast] = useState<Notice | null>(null);
   const [overdue, setOverdue] = useState<Overdue[]>(() => (OVERDUE_TEST ? OVERDUE_TEST_ITEMS : []));
-  // Shown once per page load; "Got it" closes it until the next refresh or sign-in.
+  // Shown once per page load until "Got it", which ends it for good (server-side).
   const [overdueOpen, setOverdueOpen] = useState(OVERDUE_TEST);
   const overdueShown = useRef(OVERDUE_TEST);
   const box = useRef<HTMLDivElement>(null);
@@ -168,12 +170,24 @@ export function HelpDeskNotices() {
     }
   };
 
+  /* "Got it": the server records it, and these requests are never alerted
+     to this person again. If that call fails the popup still closes, and the
+     requests simply come back on the next load -- nothing is lost. */
+  const acknowledge = () => {
+    const sent = overdue.map(o => ({ kind: o.kind, id: o.id }));
+    setOverdueOpen(false);
+    if (OVERDUE_TEST) { setOverdue([]); return; }
+    rpFetch(`${API}/overdue/ack/`, { method: 'POST', body: JSON.stringify({ items: sent }) })
+      .then(r => { if (r.ok) setOverdue(list => list.filter(o => !sent.some(x => x.kind === o.kind && x.id === o.id))); })
+      .catch(() => {});
+  };
+
   const badge = unread + overdue.length;
 
   return (
     <div ref={box} className="relative">
       {overdueOpen && overdue.length > 0 && (
-        <OverduePopup items={overdue} onClose={() => setOverdueOpen(false)} />
+        <OverduePopup items={overdue} onClose={acknowledge} />
       )}
       <button onClick={toggle} title="Notifications" aria-label={`Notifications${badge ? `, ${badge} new` : ''}`}
         className={`relative p-2 rounded-lg transition-all ${open ? 'bg-cyan-50 text-cyan-700' : 'text-slate-500 hover:text-cyan-700 hover:bg-cyan-50'}`}>
@@ -263,7 +277,7 @@ function OverduePopup({ items, onClose }: { items: Overdue[]; onClose: () => voi
             <p id="hd-overdue-title" className="text-[15px] font-black text-slate-900">
               {items.length} {items.length === 1 ? 'request' : 'requests'} not resolved in 2 working days
             </p>
-            <p className="text-[11px] font-semibold text-slate-400">Sundays are not counted. This shows each time you open Help Desk until they are resolved.</p>
+            <p className="text-[11px] font-semibold text-slate-400">Sundays are not counted. This shows each time you open Help Desk until you click Got it.</p>
           </div>
           {OVERDUE_TEST && <span className="ml-auto text-[9px] font-black tracking-wider bg-violet-100 text-violet-700 px-1.5 py-0.5 rounded">TEST</span>}
         </div>
