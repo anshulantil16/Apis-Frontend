@@ -957,8 +957,13 @@ export function HelpDeskPage(_props: { onNavigateBack?: () => void } = {}) {
     } finally { setLoading(false); }
   }, []);
 
+  /* Runs on every open, not only when there is no session: a session that is
+     present can still belong to somebody else. These last twelve hours and
+     live in the browser, so on a shared laptop the next person signs in to
+     the dashboard as themselves and would otherwise be shown the previous
+     person's name, tickets and queue. ensureSession asks the server who is
+     actually calling and the page renders that. */
   useEffect(() => {
-    if (handoff !== 'trying') return;
     let live = true;
     ensureSession()
       .then(s => {
@@ -968,7 +973,7 @@ export function HelpDeskPage(_props: { onNavigateBack?: () => void } = {}) {
       })
       .catch(() => { if (live) setHandoff('done'); });
     return () => { live = false; };
-  }, [handoff]);
+  }, []);
 
   // The name in the header comes from the browser's copy of the session,
   // saved when this person signed in. A session minted before names were
