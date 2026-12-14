@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useHideScrollRail } from './scrollRailStore';
 import { MarketWatch } from './MarketWatch';
 import {
   ArrowRight, LayoutGrid, Sparkles, Building2, History, Lightbulb,
@@ -1317,6 +1318,13 @@ function Particles() {
   );
 }
 
+/** Hides the shell's outer scrollbar while mounted: the home page's two
+ *  columns carry their own on wide screens, so the outer one has nothing to do. */
+function HideOuterScrollbar() {
+  useHideScrollRail();
+  return null;
+}
+
 export function IntranetHomePage({ onNavigate, allowedApps, isSuperadmin, canViewConfidentialVacancies, canReviewReferrals, userName }: IntranetHomePageProps) {
   /* Birthdays, anniversaries and new joiners, live from the employee master.
      Only currently-employed people; the server enforces that. */
@@ -1406,6 +1414,37 @@ export function IntranetHomePage({ onNavigate, allowedApps, isSuperadmin, canVie
   const visibleHolidays = upcomingStateHolidays.slice(holidayWindowStart, holidayWindowStart + HOLIDAY_CARD_COUNT);
   const [zoneMenuOpen, setZoneMenuOpen] = useState(false);
   const zoneMenuRef = useRef<HTMLDivElement>(null);
+
+  // Wide screens: the centre column and the right rail scroll on their own,
+  // each with its own scrollbar, so the rail (holidays, joiners, birthdays)
+  // can be read without losing your place in the middle and vice versa.
+  // Both are sized to whatever is left of the content area below the ticker;
+  // under xl the rail is hidden and the page scrolls as one, as before.
+  const colsRef = useRef<HTMLDivElement>(null);
+  const [colH, setColH] = useState<number | null>(null);
+  useEffect(() => {
+    const measure = () => {
+      const el = colsRef.current;
+      if (!el || window.innerWidth < 1280) { setColH(null); return; }
+      const scroller = el.parentElement?.closest('.overflow-y-auto') as HTMLElement | null;
+      const box = scroller ? scroller.getBoundingClientRect() : { top: 0 };
+      const height = scroller ? scroller.clientHeight : window.innerHeight;
+      const top = el.getBoundingClientRect().top - box.top + (scroller?.scrollTop ?? 0);
+      // 20px + 20px: the container's own top and bottom padding (py-5);
+      // then the footer below it, a fixed 40px strip in this layout.
+      setColH(Math.max(420, Math.floor(height - top - 40 - 40)));
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, []);
+  const siteFooter = (
+    <footer className={`border-t border-slate-200 text-center ${colH != null ? 'h-10 flex items-center justify-center' : 'py-5'}`}>
+      <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">
+        APIS India Limited · Internal Tools Platform
+      </p>
+    </footer>
+  );
   useEffect(() => {
     if (!zoneMenuOpen) return;
     const h = (e: MouseEvent) => { if (zoneMenuRef.current && !zoneMenuRef.current.contains(e.target as Node)) setZoneMenuOpen(false); };
@@ -1455,7 +1494,10 @@ export function IntranetHomePage({ onNavigate, allowedApps, isSuperadmin, canVie
             hover) as the product strip further down. The one segment is
             repeated several times before being duplicated for the loop, so
             there's no gap even on very wide screens. */}
-        <div className="ih-ticker-track relative overflow-hidden bg-white border-b border-amber-100 py-2">
+        {/* sticky: pinned under the header however far the page scrolls. z-20,
+            under the header's z-30: its popovers (the daily quote) drop down
+            over this strip and must be drawn on top of it. */}
+        <div className="ih-ticker-track sticky top-0 z-20 overflow-hidden bg-white border-b border-amber-100 py-2 shadow-[0_1px_0_rgba(0,0,0,0.02)]">
           <div className="ih-ticker flex items-center w-max whitespace-nowrap" style={{ animationDuration: '75s' }}>
             {Array.from({ length: 12 }, (_, i) => (
               <div key={i} className="flex items-center gap-2.5 px-6 shrink-0">
@@ -1484,9 +1526,11 @@ export function IntranetHomePage({ onNavigate, allowedApps, isSuperadmin, canVie
           </div>
         </div>
 
-        <div className="relative max-w-[1600px] mx-auto px-6 py-5 flex gap-5 items-start">
+        {colH != null && <HideOuterScrollbar />}
+        <div ref={colsRef} className="relative max-w-[1600px] mx-auto px-6 py-5 flex gap-5 items-start">
           {/* ── Center column ──────────────────────────────────────────────── */}
-          <div className="flex-1 min-w-0 space-y-6">
+          <div className={`flex-1 min-w-0 space-y-6 ${colH != null ? 'ih-scroll-thin overflow-x-hidden pr-3 pb-2' : ''}`}
+            style={colH != null ? { height: colH } : undefined}>
             {/* Your own birthday or work anniversary, and the wishes your
                 colleagues have sent for it. Renders nothing on all but one or
                 two days a year — the server only reports an occasion that is
@@ -2268,7 +2312,8 @@ export function IntranetHomePage({ onNavigate, allowedApps, isSuperadmin, canVie
           </div>
 
           {/* ── Right rail ──────────────────────────────────────────────────── */}
-          <aside className="hidden xl:block w-[330px] flex-shrink-0 sticky top-[68px] space-y-4">
+          <aside className={`hidden xl:block w-[330px] flex-shrink-0 space-y-4 ${colH != null ? 'ih-scroll-thin overflow-x-hidden pr-2 pb-2' : 'sticky top-[68px]'}`}
+            style={colH != null ? { height: colH } : undefined}>
             {/* Holidays — APIS's own zone-wise 2026 circular (STATE_HOLIDAYS_2026),
                 not a generic public list. A state picker because the circular
                 itself is zone-specific: Delhi/HO sees a different calendar
@@ -2577,11 +2622,13 @@ export function IntranetHomePage({ onNavigate, allowedApps, isSuperadmin, canVie
           </aside>
         </div>
 
-        <footer className="border-t border-slate-200 py-5 text-center">
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">
-            APIS India Limited · Internal Tools Platform
-          </p>
-        </footer>
+        {/* Below both columns only when the page scrolls as one; in the
+            two-column layout it ends the centre column instead, or the page
+            itself would scroll by the footer's height and drag both columns. */}
+        {/* After both columns. In the two-column layout the columns are
+            sized to leave room for it, so the page never scrolls as a whole
+            and the two columns end on the same line. */}
+        {siteFooter}
     </div>
   );
 }

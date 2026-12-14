@@ -340,4 +340,17 @@ html.ih-reveal-ready .ih-inview[data-in] { opacity:1; transform:none; }
 }
 .ih-scroll-bar::-webkit-scrollbar-thumb { background: #a9a9b0; border-radius: 2px; }
 .ih-scroll-bar::-webkit-scrollbar-thumb:hover { background: #8e8e96; }
+/* The home page's two columns: a slim, faint bar on a clear track that
+   darkens only when the column is hovered, so it is there when wanted and
+   not a grey stripe down the middle of the page. */
+.ih-scroll-thin { overflow-y: auto; scrollbar-gutter: stable; }
+.ih-scroll-thin::-webkit-scrollbar { width: 5px; }
+.ih-scroll-thin::-webkit-scrollbar-button { display: none; height: 0; }
+.ih-scroll-thin::-webkit-scrollbar-track { background: transparent; }
+.ih-scroll-thin::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 999px; }
+.ih-scroll-thin:hover::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.55); }
+.ih-scroll-thin::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.7); }
+@supports not selector(::-webkit-scrollbar) {
+  .ih-scroll-thin { scrollbar-width: thin; scrollbar-color: rgba(148, 163, 184, 0.4) transparent; }
+}
 `;

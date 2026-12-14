@@ -125,6 +125,15 @@ than `created_at` / `updated_at` — a job done Friday may be written up Monday.
 A ticket's `history` is its audit trail — shown by `TicketTrail` in My
 Requests. The ticket row itself only carries the most recent review.
 
+**Times are picked with `Time24`, never `<input type="time">`.** The browser's
+time box follows the Windows clock setting and shows AM/PM on most machines
+here, with no way to turn it off. `Time24` (`helpdesk/Time24.tsx`) is a 24-hour
+hour/minute grid that reads and writes the same `"HH:MM"` string, so the
+server sees no difference; `allowEmpty` gives `""` for an optional time. Its
+panel is portalled to `<body>` with fixed coordinates — rendered in place it
+was clipped by scrolling boxes and painted under the next card. Book a room
+passes `min`: today starts from now, and End is always after Start.
+
 ## Goal Setting (`src/features/goalsetting/`)
 
 Calls go through `call()` in `api.ts`, which attaches the session token minted
@@ -274,6 +283,17 @@ scroll vertically unless it deliberately sets a height.
 The same rule bit `APIS_TREE.tsx`, where it clipped the bracket labels rather
 than adding a scrollbar. There are ~50 `overflow-x-auto` wrappers in this repo
 and only the Data Extractor ones have been audited.
+
+## The home page scrolls in two columns
+
+At `xl` and wider, the centre column and the right rail each scroll on their
+own (`colH` in `IntranetHomePage`), sized to what is left below the ticker,
+with a 40px footer strip under both. The shell's outer scrollbar is hidden on
+the page (`useHideScrollRail`) and **the page itself must not scroll**: when it
+did — by the footer's height — wheeling over the footer dragged both columns
+and carried the BSE ticker off the top. The ticker is `sticky top-0` as well.
+Anything added below the two columns has to be subtracted in that measurement.
+Under `xl` the rail is hidden and the page scrolls as one, as before.
 
 ## Conventions
 
