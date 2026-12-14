@@ -9,6 +9,8 @@ import {
   ROLE_LABEL, Reveal, Panel, Skel, Empty, StatusPill, PURPOSE_LABEL, PURPOSE_COLOUR,
   CATEGORY_LABEL, CATEGORY_COLOUR, URGENCY_LABEL, REQUEST_STATUS_BADGE, fmtDate, isoLocal, rpFetch, ensureSession, AssigneePicker, LocationPicker, LOCATION_TEST, LOCATION_TEST_TAB, type Location, to12, span12} from './HelpDeskShared';
 import { HelpDeskLogin } from './HelpDeskLogin';
+import { Time24 } from './Time24';
+import { toMins, toHHMM } from './timeMath';
 import { HelpDeskNotices } from './HelpDeskNotices';
 import { useAssistantIntent } from '../assistant/intent';
 import { IT_ISSUES, type ItIssue } from '../assistant/itIssues';
@@ -27,6 +29,7 @@ type Tab = 'rooms' | 'mine' | 'approvals' | 'calendar' | 'manage';
 const ROOM_GLOW: Record<string, string> = {
   occupied: 'rgba(244,63,94,.30)', upcoming: 'rgba(245,158,11,.28)', free: 'rgba(16,185,129,.22)',
 };
+
 function RoomCard({ room, delay, onBook, canManage, onFreed }: {
   room: any; delay: number; onBook: () => void; canManage: boolean; onFreed: () => void;
 }) {
@@ -202,8 +205,20 @@ function BookingModal({ room, rooms, session, onClose, onDone }: {
 }) {
   const [roomId, setRoomId] = useState(room?.id || rooms[0]?.id);
   const [date, setDate] = useState(isoLocal(new Date()));
-  const [start, setStart] = useState('10:00');
-  const [end, setEnd] = useState('11:00');
+  const [startPick, setStart] = useState('10:00');
+  const [endPick, setEnd] = useState('11:00');
+  // Today: nothing earlier than now (to the 5 minutes). End: always after start.
+  const [clock, setClock] = useState(() => new Date());
+  useEffect(() => { const t = setInterval(() => setClock(new Date()), 60_000); return () => clearInterval(t); }, []);
+  const startMin = date === isoLocal(clock)
+    ? toHHMM(Math.min(23 * 60 + 50, Math.floor((clock.getHours() * 60 + clock.getMinutes()) / 5) * 5))
+    : '00:00';
+  // What was picked, pulled forward when it falls outside those rules (the
+  // date changed to today, the clock moved, start moved past end). Derived on
+  // every render rather than corrected in an effect, so it is never stale.
+  const start = toMins(startPick) < toMins(startMin) ? startMin : startPick;
+  const end = toMins(endPick) > toMins(start) ? endPick : toHHMM(Math.min(toMins(start) + 60, 23 * 60 + 55));
+  const endMin = toHHMM(toMins(start) + 5);
   const [purpose, setPurpose] = useState('internal_meeting');
   const [detail, setDetail] = useState('');
   const [attendees, setAttendees] = useState(2);
@@ -289,13 +304,11 @@ function BookingModal({ room, rooms, session, onClose, onDone }: {
               </div>
               <div>
                 <label className="block text-[10px] font-black uppercase tracking-widest text-cyan-700/70 mb-1.5">Start</label>
-                <input type="time" value={start} onChange={e => setStart(e.target.value)}
-                  className={`${inputCls} px-2.5 text-xs`} />
+                <Time24 value={start} onChange={setStart} className={inputCls} label="Start time" min={startMin} max="23:50" />
               </div>
               <div>
                 <label className="block text-[10px] font-black uppercase tracking-widest text-cyan-700/70 mb-1.5">End</label>
-                <input type="time" value={end} onChange={e => setEnd(e.target.value)}
-                  className={`${inputCls} px-2.5 text-xs`} />
+                <Time24 value={end} onChange={setEnd} className={inputCls} label="End time" min={endMin} alignRight />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">

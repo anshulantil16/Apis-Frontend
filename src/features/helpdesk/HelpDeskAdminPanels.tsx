@@ -13,6 +13,7 @@ import {
   PURPOSE_COLOUR, CATEGORY_LABEL, CATEGORY_COLOUR, URGENCY_LABEL, URGENCY_COLOUR,
   REQUEST_STATUS_BADGE, fmtDate, isoLocal, rpFetch, fileHref,
   TransferControl, TransferTrail, span12, hour12} from './HelpDeskShared';
+import { Time24 } from './Time24';
 import { TICKET_CATEGORY_LABEL, ticketPriorityMeta, ticketStatusMeta, fmtTicketWhen } from './HelpDeskTickets';
 
 // What the server treats as the normal working day — see roompulse/worktime.py.
@@ -527,15 +528,15 @@ function TicketApprovalsSection({ session, onChanged }: { session: Session; onCh
                     <div className="flex items-center gap-1.5 flex-shrink-0">
                       {/* Both optional. A time nobody has is worse than none —
                           it would be a guess sitting in a report. */}
-                      <input type="time" title="Worked from"
+                      <Time24 label="Worked from" allowEmpty compact
                         value={timing[t.id]?.from || ''}
-                        onChange={e => setTime(t.id, 'from', e.target.value)}
-                        className="w-[88px] px-1.5 py-1.5 rounded-lg border border-slate-200 text-[11px] font-bold text-slate-600" />
+                        onChange={v => setTime(t.id, 'from', v)}
+                        className="w-[88px] px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] text-slate-600" />
                       <span className="text-[11px] text-slate-300">to</span>
-                      <input type="time" title="Worked to"
+                      <Time24 label="Worked to" allowEmpty compact alignRight
                         value={timing[t.id]?.to || ''}
-                        onChange={e => setTime(t.id, 'to', e.target.value)}
-                        className="w-[88px] px-1.5 py-1.5 rounded-lg border border-slate-200 text-[11px] font-bold text-slate-600" />
+                        onChange={v => setTime(t.id, 'to', v)}
+                        className="w-[88px] px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] text-slate-600" />
                       <input type="number" min={0} placeholder="min" title="Minutes spent"
                         value={timing[t.id]?.m || ''}
                         onChange={e => setTime(t.id, 'm', e.target.value)}
@@ -706,6 +707,9 @@ function LogWorkSection({ session, onChanged }: { session: Session; onChanged: (
         <p className="text-[12px] text-slate-400">{copy.idle}</p>
       ) : (
         <div className="space-y-3">
+          {/* The fields scroll; the panel's header above and the note and
+              Record button below stay where they are. */}
+          <div className="ih-scroll-thin max-h-[52vh] overflow-y-auto -mx-1 px-1 pr-2 pb-1 space-y-3">
           {err && (
             <div className="flex items-start gap-2 rounded-xl bg-rose-50 border border-rose-200 p-3">
               <AlertTriangle className="w-4 h-4 text-rose-500 mt-0.5 shrink-0" />
@@ -769,13 +773,13 @@ function LogWorkSection({ session, onChanged }: { session: Session; onChanged: (
             </div>
             <div>
               <label className="text-[11px] font-black text-slate-500 uppercase tracking-wide">Worked from</label>
-              <input type="time" className={inputCls} value={form.worked_from}
-                onChange={e => set('worked_from', e.target.value)} />
+              <Time24 label="Worked from" allowEmpty className={`${inputCls} w-full`} value={form.worked_from}
+                onChange={v => set('worked_from', v)} />
             </div>
             <div>
               <label className="text-[11px] font-black text-slate-500 uppercase tracking-wide">Until</label>
-              <input type="time" className={inputCls} value={form.worked_to}
-                onChange={e => set('worked_to', e.target.value)} />
+              <Time24 label="Until" allowEmpty className={`${inputCls} w-full`} value={form.worked_to}
+                onChange={v => set('worked_to', v)} />
             </div>
             <div>
               <label className="text-[11px] font-black text-slate-500 uppercase tracking-wide">State</label>
@@ -794,8 +798,9 @@ function LogWorkSection({ session, onChanged }: { session: Session; onChanged: (
               onChange={e => set('time_spent_minutes', e.target.value)}
               placeholder="Worked out from the times above" />
           </div>
+          </div>
 
-          <p className="text-[11px] text-slate-400">
+          <p className="text-[11px] text-slate-400 pt-2 border-t border-slate-100">
             Write it up whenever suits — the date above is the day the work happened, which is the
             month it will count in. Giving the hours is what lets a late night show as one: work
             outside {OFFICE_HOURS}, or at any time on a Saturday or Sunday, is counted separately.
