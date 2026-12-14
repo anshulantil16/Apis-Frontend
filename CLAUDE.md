@@ -66,6 +66,30 @@ login screen. The server takes identity from that header alone — sending
 `email: session.email` in a body does nothing now, and used to be the whole
 of the security model.
 
+**Nobody signs in to Help Desk twice.** It is opened from the dashboard, by
+somebody the portal identified a moment ago. `ensureSession()` returns the
+Help Desk session if there is one and otherwise derives one from the intranet
+session by asking `/me/` who the caller is — so use it, not `loadSession`,
+anywhere that decides whether this person is signed in. `rpFetch` sends the
+intranet's `Authorization: Bearer` alongside, and the server tries the Help
+Desk token first (backend CLAUDE.md has the rules that keep that safe).
+
+Three things follow, each of which looked like a bug the first time:
+
+- **A derived session has `token: ''`.** That empty token is the flag: it is
+  what tells the page this person did not sign in here, so the sign-out button
+  is hidden for them — clearing a derived session just hands the page the same
+  identity again on the next render, i.e. a button that does nothing. They
+  sign out from the intranet, where they signed in.
+- **`loadSession` drops a token-less session once the intranet token is
+  gone.** Otherwise the page renders as that person while every call it makes
+  is refused.
+- **`rpFetch(url, init, { allowUnauthorised: true })` for any call that ASKS
+  whether somebody is signed in.** A 401 is the answer to that question, not a
+  failure, and the usual reload-on-401 turns it into an endless reload with
+  the sign-in screen never getting a frame. `ensureSession` and Ask APIS's
+  `deskGet` are the only callers.
+
 The room grid is live: it re-fetches every 30s and the server derives each
 room's status from the clock, so a meeting frees its room on its own. Admin
 and Super Admin also get a "Free this room now" control on an occupied card —

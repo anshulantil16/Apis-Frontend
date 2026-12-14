@@ -6,6 +6,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Users2 } from 'lucide-react';
 import { apiBase } from '../../apiBase';
+import { getToken as portalToken } from '../portal/session';
 
 export const _API_BASE = apiBase();
 export const API = `${_API_BASE}/api/roompulse`;
@@ -32,6 +33,15 @@ export function loadSession(): Session | null {
       localStorage.removeItem(SESSION_KEY);
       return null;
     }
+    // A session with no token of its own was handed over by the intranet
+    // (see ensureSession). It is only as alive as the intranet session
+    // behind it: once that is gone, this copy identifies nobody, and keeping
+    // it would render the page as that person while every call it makes is
+    // refused.
+    if (!s.token && !portalToken()) {
+      localStorage.removeItem(SESSION_KEY);
+      return null;
+    }
     return s;
   } catch { return null; }
 }
@@ -49,13 +59,22 @@ export const clearSession = () => localStorage.removeItem(SESSION_KEY);
  *
  * Nothing calls fetch directly any more, so there is no call site that can
  * quietly forget to identify itself. */
-export async function rpFetch(url: string, init: RequestInit = {}) {
+export async function rpFetch(url: string, init: RequestInit = {},
+                              opts: { allowUnauthorised?: boolean } = {}) {
   const token = loadSession()?.token || '';
   const isForm = typeof FormData !== 'undefined' && init.body instanceof FormData;
   const headers: Record<string, string> = {
     ...(init.headers as Record<string, string> | undefined),
   };
   if (token) headers['X-AdminPulse-Session'] = token;
+  // The intranet session, for the person who reached Help Desk from the
+  // dashboard and never saw a sign-in screen here. The server tries the
+  // Help Desk token first and only falls back to this, so an OTP session
+  // behaves exactly as it did; see roompulse/views/auth.session_email.
+  if (!headers['Authorization']) {
+    const pt = portalToken();
+    if (pt) headers['Authorization'] = `Bearer ${pt}`;
+  }
   if (!isForm && init.body && !headers['Content-Type']) {
     headers['Content-Type'] = 'application/json';
   }
@@ -63,11 +82,52 @@ export async function rpFetch(url: string, init: RequestInit = {}) {
   // The token has a 12-hour life and can be revoked; when it is gone the
   // honest thing is to send them back to the sign-in screen rather than
   // render a page full of empty panels.
-  if (res.status === 401) {
+  //
+  // `allowUnauthorised` is for the one call that ASKS whether this person is
+  // signed in -- the dashboard hand-off in HelpDeskPage. Reloading on its
+  // 401 would reload forever: the reload asks again, is refused again, and
+  // reloads again, with the sign-in screen never getting a frame to render.
+  if (res.status === 401 && !opts.allowUnauthorised) {
     clearSession();
     if (typeof window !== 'undefined') window.location.reload();
   }
   return res;
+}
+
+/* The session to work with, signing in from the intranet if need be.
+ *
+ * Help Desk is reached from the dashboard, by somebody the portal has already
+ * identified. Asking them for an address and a mailed code at that point is a
+ * second door to the same building, and the slow one is the inner door.
+ *
+ * So: the Help Desk session if there is one, otherwise one derived from the
+ * intranet session by asking the server who the caller is. Nothing about
+ * their rights is taken from the browser -- the role is whatever the server
+ * resolved from the same roster the OTP path reads, so this changes who has
+ * to sign in, never who may do what.
+ *
+ * `token` is deliberately empty on a derived session: rpFetch then identifies
+ * each call with the intranet's own Bearer token, and the empty token is also
+ * what tells the page this person did not sign in here and cannot sign out
+ * here either.
+ *
+ * Returns null for somebody with no intranet session, or without the Help
+ * Desk tile granted -- both of whom still have the OTP screen.
+ */
+export async function ensureSession(): Promise<Session | null> {
+  const existing = loadSession();
+  if (existing) return existing;
+  if (!portalToken()) return null;
+  try {
+    const r = await rpFetch(`${API}/me/`, {}, { allowUnauthorised: true });
+    if (!r.ok) return null;
+    const d = await r.json();
+    if (!d?.email || !d?.role) return null;
+    const full = { email: d.email as string, name: (d.name || '') as string,
+                   role: d.role as Role, token: '' };
+    saveSession(full);
+    return { ...full, ts: Date.now() };
+  } catch { return null; }
 }
 
 export const ROLE_LABEL: Record<Role, string> = {

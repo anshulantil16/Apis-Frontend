@@ -7,7 +7,7 @@ import {
 import {
   API, _API_BASE, RP_STYLES, type Session, loadSession, saveSession, clearSession,
   ROLE_LABEL, Reveal, Panel, Skel, Empty, StatusPill, PURPOSE_LABEL, PURPOSE_COLOUR,
-  CATEGORY_LABEL, CATEGORY_COLOUR, URGENCY_LABEL, REQUEST_STATUS_BADGE, fmtDate, isoLocal, rpFetch, AssigneePicker, LocationPicker, LOCATION_TEST, LOCATION_TEST_TAB, type Location, to12, span12} from './HelpDeskShared';
+  CATEGORY_LABEL, CATEGORY_COLOUR, URGENCY_LABEL, REQUEST_STATUS_BADGE, fmtDate, isoLocal, rpFetch, ensureSession, AssigneePicker, LocationPicker, LOCATION_TEST, LOCATION_TEST_TAB, type Location, to12, span12} from './HelpDeskShared';
 import { HelpDeskLogin } from './HelpDeskLogin';
 import { HelpDeskNotices } from './HelpDeskNotices';
 import { useAssistantIntent } from '../assistant/intent';
@@ -19,6 +19,7 @@ import {
   ticketPriorityMeta, fmtTicketWhen,
 } from './HelpDeskTickets';
 import { DEPARTMENTS } from '../policies/departments';
+import { getToken as portalToken } from '../portal/session';
 
 type Tab = 'rooms' | 'mine' | 'approvals' | 'calendar' | 'manage';
 
@@ -916,6 +917,24 @@ function TicketTrail({ history }: { history: TicketEvent[] }) {
 /* ════════════════════════════════════════════════════════════════════════ */
 export function HelpDeskPage(_props: { onNavigateBack?: () => void } = {}) {
   const [session, setSession] = useState<Session | null>(() => loadSession());
+  /* Signing in twice to reach one screen.
+   *
+   * Help Desk is opened from the intranet dashboard, by somebody the portal
+   * identified a moment ago -- and then asked for an address and a mailed
+   * code all over again. The second sign-in proved nothing the first had not.
+   *
+   * So when there is no Help Desk session but there IS an intranet one, ask
+   * the server who this is and start the session from the answer. Nothing
+   * about the person's rights is read from the browser: the role on screen
+   * is the role the server resolved from the same roster the OTP path uses.
+   * The token field stays empty on purpose -- rpFetch then identifies every
+   * later call with the intranet's own Bearer token.
+   *
+   * 'trying' is a real state, not a detail: without it the sign-in screen
+   * renders for the moment the hand-off is in flight, so the page everyone
+   * reaches from the dashboard opens by flashing a login form at them. */
+  const [handoff, setHandoff] = useState<'trying' | 'done'>(
+    () => (!loadSession() && portalToken()) ? 'trying' : 'done');
   const [tab, setTab] = useState<Tab>('rooms');
   const [rooms, setRooms] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -937,6 +956,19 @@ export function HelpDeskPage(_props: { onNavigateBack?: () => void } = {}) {
       setRooms(d.results || []);
     } finally { setLoading(false); }
   }, []);
+
+  useEffect(() => {
+    if (handoff !== 'trying') return;
+    let live = true;
+    ensureSession()
+      .then(s => {
+        if (!live) return;
+        if (s) setSession(s);
+        setHandoff('done');
+      })
+      .catch(() => { if (live) setHandoff('done'); });
+    return () => { live = false; };
+  }, [handoff]);
 
   // The name in the header comes from the browser's copy of the session,
   // saved when this person signed in. A session minted before names were
@@ -1004,6 +1036,15 @@ export function HelpDeskPage(_props: { onNavigateBack?: () => void } = {}) {
       setTab('approvals');
     }
   }, !!session);
+
+  if (!session && handoff === 'trying') {
+    return (
+      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3 text-slate-500">
+        <Loader className="w-6 h-6 animate-spin text-cyan-600" />
+        <p className="text-sm">Opening Help Desk…</p>
+      </div>
+    );
+  }
 
   if (!session) {
     return (
@@ -1097,10 +1138,18 @@ export function HelpDeskPage(_props: { onNavigateBack?: () => void } = {}) {
                               shadow-md shadow-cyan-500/25 transition-transform duration-300 hover:scale-110 hover:rotate-6">
                 {session.email[0].toUpperCase()}
               </div>
-              <button onClick={() => { clearSession(); setSession(null); }} title="Sign out"
-                className="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-all">
-                <LogOut className="w-4 h-4" />
-              </button>
+              {/* Only for a session that was signed in HERE. Somebody who
+                  arrived from the dashboard has one sign-in, on the intranet,
+                  and this button cannot end it -- clearing the Help Desk copy
+                  would simply hand the page the same identity again on the
+                  next render, so the control would do nothing at all. They
+                  sign out from the intranet, where they signed in. */}
+              {!!session.token && (
+                <button onClick={() => { clearSession(); setSession(null); }} title="Sign out"
+                  className="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-all">
+                  <LogOut className="w-4 h-4" />
+                </button>
+              )}
             </div>
           </div>
         </div>
