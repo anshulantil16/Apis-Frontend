@@ -67,14 +67,21 @@ login screen. The server takes identity from that header alone — sending
 of the security model.
 
 **Nobody signs in to Help Desk twice.** It is opened from the dashboard, by
-somebody the portal identified a moment ago. `ensureSession()` returns the
-Help Desk session if there is one and otherwise derives one from the intranet
-session by asking `/me/` who the caller is — so use it, not `loadSession`,
-anywhere that decides whether this person is signed in. `rpFetch` sends the
-intranet's `Authorization: Bearer` alongside, and the server tries the Help
-Desk token first (backend CLAUDE.md has the rules that keep that safe).
+somebody the portal identified a moment ago. `ensureSession()` asks `/me/`
+who the server thinks is calling and returns that — so use it, not
+`loadSession`, anywhere that decides whether this person is signed in.
+`rpFetch` sends the intranet's `Authorization: Bearer` alongside (backend
+CLAUDE.md has the rules that keep that safe).
 
-Three things follow, each of which looked like a bug the first time:
+**It reconciles on every open, not only when there is no session.** A Help
+Desk session that is *present* can belong to somebody else: these last twelve
+hours and live in the browser, so on a shared laptop the next person signs in
+to the dashboard as themselves and was shown the previous person's name,
+tickets and queue. The server resolves such a request to the dashboard
+identity, so asking it is what detects the mismatch — and what the page then
+renders as. Do not "optimise" the call away when a session already exists.
+
+Four things follow, each of which looked like a bug the first time:
 
 - **A derived session has `token: ''`.** That empty token is the flag: it is
   what tells the page this person did not sign in here, so the sign-out button
@@ -84,6 +91,11 @@ Three things follow, each of which looked like a bug the first time:
 - **`loadSession` drops a token-less session once the intranet token is
   gone.** Otherwise the page renders as that person while every call it makes
   is refused.
+- **A derived session also carries `via`, the intranet token it came from, and
+  is dropped the moment that token changes.** It belongs to that sign-in, not
+  to the browser. This is the synchronous half of the shared-laptop fix: the
+  wrong name never gets a frame, rather than being corrected once `/me/`
+  answers.
 - **`rpFetch(url, init, { allowUnauthorised: true })` for any call that ASKS
   whether somebody is signed in.** A 401 is the answer to that question, not a
   failure, and the usual reload-on-401 turns it into an endless reload with
@@ -112,6 +124,15 @@ than `created_at` / `updated_at` — a job done Friday may be written up Monday.
 
 A ticket's `history` is its audit trail — shown by `TicketTrail` in My
 Requests. The ticket row itself only carries the most recent review.
+
+**Times are picked with `Time24`, never `<input type="time">`.** The browser's
+time box follows the Windows clock setting and shows AM/PM on most machines
+here, with no way to turn it off. `Time24` (`helpdesk/Time24.tsx`) is a 24-hour
+hour/minute grid that reads and writes the same `"HH:MM"` string, so the
+server sees no difference; `allowEmpty` gives `""` for an optional time. Its
+panel is portalled to `<body>` with fixed coordinates — rendered in place it
+was clipped by scrolling boxes and painted under the next card. Book a room
+passes `min`: today starts from now, and End is always after Start.
 
 ## Goal Setting (`src/features/goalsetting/`)
 
@@ -262,6 +283,17 @@ scroll vertically unless it deliberately sets a height.
 The same rule bit `APIS_TREE.tsx`, where it clipped the bracket labels rather
 than adding a scrollbar. There are ~50 `overflow-x-auto` wrappers in this repo
 and only the Data Extractor ones have been audited.
+
+## The home page scrolls in two columns
+
+At `xl` and wider, the centre column and the right rail each scroll on their
+own (`colH` in `IntranetHomePage`), sized to what is left below the ticker,
+with a 40px footer strip under both. The shell's outer scrollbar is hidden on
+the page (`useHideScrollRail`) and **the page itself must not scroll**: when it
+did — by the footer's height — wheeling over the footer dragged both columns
+and carried the BSE ticker off the top. The ticker is `sticky top-0` as well.
+Anything added below the two columns has to be subtracted in that measurement.
+Under `xl` the rail is hidden and the page scrolls as one, as before.
 
 ## Conventions
 

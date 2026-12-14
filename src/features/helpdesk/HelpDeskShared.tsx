@@ -22,7 +22,12 @@ export const fileHref = (url: string) =>
 
 export const SESSION_KEY = 'roompulse_session';
 export type Role = 'employee' | 'admin' | 'it_support' | 'super_admin';
-export interface Session { email: string; name: string; role: Role; token: string; ts: number; }
+export interface Session {
+  email: string; name: string; role: Role; token: string; ts: number;
+  /* The intranet token this session was derived from, on a session that has
+     no token of its own. See loadSession. */
+  via?: string;
+}
 
 export function loadSession(): Session | null {
   try {
@@ -39,6 +44,14 @@ export function loadSession(): Session | null {
     // it would render the page as that person while every call it makes is
     // refused.
     if (!s.token && !portalToken()) {
+      localStorage.removeItem(SESSION_KEY);
+      return null;
+    }
+    // And it belongs to the intranet session it came from, not to the
+    // browser. A shared laptop gets signed out and signed in as somebody
+    // else; without this the next person opens Help Desk and is shown the
+    // previous one's name, tickets and queue.
+    if (s.via && s.via !== portalToken()) {
       localStorage.removeItem(SESSION_KEY);
       return null;
     }
@@ -94,40 +107,81 @@ export async function rpFetch(url: string, init: RequestInit = {},
   return res;
 }
 
-/* The session to work with, signing in from the intranet if need be.
+/* Who the server says is calling. The one authority on identity here. */
+let whoInFlight: Promise<{ email: string; name: string; role: Role } | null> | null = null;
+function whoAmI() {
+  if (!whoInFlight) {
+    whoInFlight = rpFetch(`${API}/me/`, {}, { allowUnauthorised: true })
+      .then(async r => {
+        if (!r.ok) return null;
+        const d = await r.json();
+        if (!d?.email || !d?.role) return null;
+        return { email: d.email as string, name: (d.name || '') as string, role: d.role as Role };
+      })
+      .catch(() => null)
+      // One flight per page load: ensureSession is called from the Help Desk
+      // page and from Ask APIS, and they must not race to a different answer.
+      .finally(() => { setTimeout(() => { whoInFlight = null; }, 0); });
+  }
+  return whoInFlight;
+}
+
+/* The session to work with, reconciled with the intranet sign-in.
  *
  * Help Desk is reached from the dashboard, by somebody the portal has already
  * identified. Asking them for an address and a mailed code at that point is a
- * second door to the same building, and the slow one is the inner door.
+ * second door to the same building, and the slow one is the inner door. So a
+ * missing Help Desk session is derived from the intranet one.
  *
- * So: the Help Desk session if there is one, otherwise one derived from the
- * intranet session by asking the server who the caller is. Nothing about
- * their rights is taken from the browser -- the role is whatever the server
- * resolved from the same roster the OTP path reads, so this changes who has
- * to sign in, never who may do what.
+ * It also settles the harder case: a Help Desk session that is PRESENT but
+ * belongs to somebody else. These sessions last twelve hours and live in the
+ * browser, so on a shared laptop the next person signs in to the dashboard as
+ * themselves and Help Desk still shows the previous person. The server now
+ * resolves such a request to the dashboard identity
+ * (roompulse/views/auth.session_email), so asking it who is calling is what
+ * detects the mismatch -- and what the page then renders as.
  *
- * `token` is deliberately empty on a derived session: rpFetch then identifies
- * each call with the intranet's own Bearer token, and the empty token is also
- * what tells the page this person did not sign in here and cannot sign out
- * here either.
+ * Nothing about anyone's rights is taken from the browser: the role is
+ * whatever the server resolved from the same roster the OTP path reads, so
+ * this changes who has to sign in, never who may do what.
  *
- * Returns null for somebody with no intranet session, or without the Help
- * Desk tile granted -- both of whom still have the OTP screen.
+ * `token` is empty on a derived session: rpFetch then identifies each call
+ * with the intranet's own Bearer token, and the empty token is also what
+ * tells the page this person did not sign in here and cannot sign out here
+ * either. `via` pins it to the intranet session it came from.
+ *
+ * Returns null for somebody with no intranet session and no Help Desk one, or
+ * for a dashboard user without the Help Desk tile granted -- both of whom
+ * still have the OTP screen.
  */
 export async function ensureSession(): Promise<Session | null> {
   const existing = loadSession();
-  if (existing) return existing;
-  if (!portalToken()) return null;
-  try {
-    const r = await rpFetch(`${API}/me/`, {}, { allowUnauthorised: true });
-    if (!r.ok) return null;
-    const d = await r.json();
-    if (!d?.email || !d?.role) return null;
-    const full = { email: d.email as string, name: (d.name || '') as string,
-                   role: d.role as Role, token: '' };
-    saveSession(full);
-    return { ...full, ts: Date.now() };
-  } catch { return null; }
+  const pt = portalToken();
+  // Nobody signed in to the dashboard: an OTP session stands on its own, and
+  // without one there is nothing to derive from.
+  if (!pt) return existing;
+
+  const who = await whoAmI();
+  // The server could not say -- offline, or this dashboard user has no Help
+  // Desk tile. An OTP session in hand is still a real sign-in; drop it only
+  // when it names somebody other than the dashboard user, which is the one
+  // case we cannot tell apart here, so leave that to rpFetch's 401.
+  if (!who) return existing;
+
+  if (existing && existing.email === who.email) {
+    // Same person. Keep their own token, but refresh name and role in case
+    // either changed in HRMS or on the roster since they signed in.
+    if (existing.name === who.name && existing.role === who.role) return existing;
+    const same = { ...existing, name: who.name, role: who.role };
+    saveSession(same);
+    return { ...same, ts: Date.now() };
+  }
+
+  // Either there was no session, or it was somebody else's. Whatever token it
+  // carried is not this person's, so the new one is derived.
+  const full = { email: who.email, name: who.name, role: who.role, token: '', via: pt };
+  saveSession(full);
+  return { ...full, ts: Date.now() };
 }
 
 export const ROLE_LABEL: Record<Role, string> = {
