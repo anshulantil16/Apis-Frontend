@@ -20,7 +20,10 @@ export interface Headline {
   avgHoursPerDay: number;
   /* Days somebody came in on their weekly off — the cost a monthly hours
      figure hides. */
-  weekOffRows: number; weekOffHours: number;
+  /* `weekOffRows` is days somebody CAME IN on their own weekly off — the
+     row is marked as an off day and has hours on it. `restDays` is the
+     off day itself, taken. The two are never added together. */
+  weekOffRows: number; weekOffHours: number; restDays?: number;
   flagged: number;
   from: string | null; to: string | null;
 }
@@ -66,7 +69,21 @@ export interface Dashboard {
   shifts: Shifts;
   issues: IssueKind[];
   uploads: ManpowerUpload[];
-  filters: { departments: string[]; designations: string[]; units: string[] };
+  /* What the loaded registers actually contain. The rail offers nothing
+     outside this, so no control can be set to something that answers
+     nothing. Measured over every visible row, not the filtered ones. */
+  /* The shift spellings the parser did not recognise, commonest first.
+     Printed on the Shifts screen, because "3,194 rows unreadable" with no
+     way to see which spelling did it is a dead end. */
+  unreadShifts?: { text: string; rows: number }[];
+  filters: {
+    departments: string[]; designations: string[]; units: string[];
+    /* Optional: a backend older than this field simply leaves the rail
+       behaving as it did, rather than the page failing to render. */
+    span?: { first: string | null; last: string | null };
+    shifts?: { day: boolean; night: boolean; unknown: boolean };
+    daytypes?: { working: boolean; off: boolean };
+  };
 }
 
 export interface RegisterRow {

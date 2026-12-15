@@ -58,25 +58,59 @@ const TABS: { id: TabId; label: string; icon: typeof Gauge; hint: string }[] = [
 
 type PresetKey = 'all' | '7' | '30' | 'month' | 'last';
 
-/* The windows people actually ask for. Computed against today rather than
-   against the data, so "this month" means this month even when the sheet
-   loaded is older — and the empty result then says so honestly rather than
-   quietly showing a different period. */
-function preset(which: PresetKey): Filters {
-  const now = new Date();
-  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-                         + `-${String(d.getDate()).padStart(2, '0')}`;
-  if (which === 'all') return { from: '', to: '' };
+type Span = { first: string | null; last: string | null };
+
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+                       + `-${String(d.getDate()).padStart(2, '0')}`;
+/* Parsed as local midnight. `new Date('2026-11-01')` is UTC midnight, which
+   in IST is still the 1st but one hour of arithmetic away from it. */
+const at = (ymd: string) => new Date(Number(ymd.slice(0, 4)), Number(ymd.slice(5, 7)) - 1,
+                                     Number(ymd.slice(8, 10)));
+
+/* The windows people actually ask for, measured against the REGISTER rather
+   than against today. A register is uploaded after the period it covers, so
+   "the last 7 days" read off today's clock answers nothing at all the moment
+   the sheet is a month old — which is the ordinary case, and an empty screen
+   is indistinguishable from a plant that filed nothing. Anchored on the last
+   day the register holds, every window offered has rows in it. */
+function preset(which: PresetKey, span: Span): Filters {
+  if (which === 'all' || !span.first || !span.last) return { from: '', to: '' };
+  const last = at(span.last), first = at(span.first);
+  const clamp = (d: Date) => iso(d < first ? first : d);
   if (which === 'month') {
-    return { from: iso(new Date(now.getFullYear(), now.getMonth(), 1)), to: iso(now) };
+    return { from: clamp(new Date(last.getFullYear(), last.getMonth(), 1)), to: span.last };
   }
   if (which === 'last') {
-    return { from: iso(new Date(now.getFullYear(), now.getMonth() - 1, 1)),
-             to: iso(new Date(now.getFullYear(), now.getMonth(), 0)) };
+    return { from: clamp(new Date(last.getFullYear(), last.getMonth() - 1, 1)),
+             to: iso(new Date(last.getFullYear(), last.getMonth(), 0)) };
   }
-  const back = new Date(now);
-  back.setDate(back.getDate() - Number(which));
-  return { from: iso(back), to: iso(now) };
+  const back = new Date(last);
+  back.setDate(back.getDate() - (Number(which) - 1));
+  return { from: clamp(back), to: span.last };
+}
+
+/* Only the windows that actually land on rows. A register covering one week
+   has no "last 30 days" worth offering — it would be the All button under a
+   second name — and one covering a single month has no month before it. */
+function presetOptions(span: Span): { k: PresetKey; label: string }[] {
+  const options: { k: PresetKey; label: string }[] = [{ k: 'all', label: 'All' }];
+  if (!span.first || !span.last) return options;
+  const days = Math.round((at(span.last).getTime() - at(span.first).getTime()) / 86400000) + 1;
+  for (const k of ['7', '30'] as PresetKey[]) {
+    if (days > Number(k)) options.push({ k, label: `Last ${k}d` });
+  }
+  for (const k of ['month', 'last'] as PresetKey[]) {
+    const p = preset(k, span);
+    // A month is offered under its own name, so the button says which one it
+    // is rather than "this month" about a month that is not this one.
+    const sameAsAll = p.from === span.first && p.to === span.last;
+    if (!sameAsAll && p.from && p.to && p.from <= p.to
+        && p.from <= span.last && p.to >= span.first) {
+      options.push({ k, label: at(p.from).toLocaleDateString('en-IN',
+                                  { month: 'short', year: 'numeric' }) });
+    }
+  }
+  return options;
 }
 
 export function ManpowerPage() {
@@ -157,6 +191,10 @@ export function ManpowerPage() {
   const active = useMemo(
     () => Object.values(filters).filter(v => v !== '' && v != null && v !== false).length,
     [filters]);
+
+  /* The dates the loaded registers cover. Empty where the server is older
+     than this field, which leaves the rail behaving exactly as it did. */
+  const cover: Span = data?.filters?.span ?? { first: null, last: null };
 
   const set = (patch: Filters) => setFilters(f => ({ ...f, ...patch }));
   const clear = () => { setFilters({}); setTyped(''); };
@@ -278,16 +316,28 @@ export function ManpowerPage() {
                                focus:outline-none focus:ring-2 focus:ring-amber-400" />
                 </div>
 
-                <Segmented value={presetOf(filters)} onChange={k => set(preset(k))} options={[
-                  { k: 'all', label: 'All' }, { k: '7', label: '7d' }, { k: '30', label: '30d' },
-                  { k: 'month', label: 'This month' }, { k: 'last', label: 'Last month' },
-                ]} />
+                <Segmented value={presetOf(filters, cover)} options={presetOptions(cover)}
+                  onChange={k => set(preset(k, cover))} />
 
+                {/* Clamped to the register. A date box that will accept any
+                    day of any year invites a window the sheet cannot answer,
+                    and the blank screen that follows reads as a broken page. */}
                 <input type="date" id="manpower-from" value={filters.from || ''} title="From"
+                  min={cover.first || undefined} max={cover.last || undefined}
                   onChange={e => set({ from: e.target.value })} className={INPUT} />
                 <span className="text-slate-400 text-[11px]">→</span>
                 <input type="date" id="manpower-to" value={filters.to || ''} title="To"
+                  min={cover.first || undefined} max={cover.last || undefined}
                   onChange={e => set({ to: e.target.value })} className={INPUT} />
+
+                {/* What is loaded, said plainly. Without it the only way to
+                    learn the register stops on the 30th is to pick the 31st
+                    and read an empty screen. */}
+                {cover.first && cover.last && (
+                  <span className="text-[11px] text-slate-500 px-1">
+                    {day(cover.first)} – {day(cover.last)}
+                  </span>
+                )}
 
                 {data.filters.units.length > 0 && (
                   <select id="manpower-plant" value={filters.unit || ''}
@@ -310,19 +360,30 @@ export function ManpowerPage() {
                     {data.filters.designations.map(d => <option key={d} value={d}>{d}</option>)}
                   </select>
                 )}
-                <select id="manpower-shift" value={filters.shift || ''}
-                  onChange={e => set({ shift: e.target.value })} className={INPUT}>
-                  <option value="">Day &amp; night</option>
-                  <option value="day">Day shifts</option>
-                  <option value="night">Night shifts</option>
-                  <option value="unknown">Shift not readable</option>
-                </select>
-                <select id="manpower-daytype" value={filters.daytype || ''}
-                  onChange={e => set({ daytype: e.target.value })} className={INPUT}>
-                  <option value="">Every day</option>
-                  <option value="working">Working days</option>
-                  <option value="off">Weekly offs worked</option>
-                </select>
+                {/* Both of these are fixed vocabularies, so they are offered
+                    by what the register holds rather than in full: a plant
+                    that runs no night shift should not have a Night option
+                    whose only answer is nothing. A dropdown left with one
+                    real choice is not a filter, so it is dropped entirely. */}
+                {Object.values(data.filters.shifts ?? {}).filter(Boolean).length > 1 && (
+                  <select id="manpower-shift" value={filters.shift || ''}
+                    onChange={e => set({ shift: e.target.value })} className={INPUT}>
+                    <option value="">Day &amp; night</option>
+                    {data.filters.shifts?.day && <option value="day">Day shifts</option>}
+                    {data.filters.shifts?.night && <option value="night">Night shifts</option>}
+                    {data.filters.shifts?.unknown
+                      && <option value="unknown">Shift not readable</option>}
+                  </select>
+                )}
+                {data.filters.daytypes?.working && data.filters.daytypes?.off && (
+                  <select id="manpower-daytype" value={filters.daytype || ''}
+                    onChange={e => set({ daytype: e.target.value })} className={INPUT}>
+                    <option value="">Every day</option>
+                    <option value="working">Working days</option>
+                    <option value="off">Marked as a weekly off</option>
+                    <option value="offworked">Off days actually worked</option>
+                  </select>
+                )}
 
                 {active > 0 && (
                   <button onClick={clear}
@@ -417,11 +478,11 @@ function Overview({ data, head }: { data: Dashboard; head: Dashboard['headline']
         <Tile label="People" value={n0.format(head.people)} icon={Users} tone="cyan"
           sub={`${n0.format(head.rows)} rows filed`} />
         <Tile label="Hours worked" value={n0.format(head.totalHours)} icon={Timer} tone="teal"
-          sub={`${n1.format(head.avgHoursPerDay)} hrs a shift on average`} />
+          sub={`${n1.format(head.avgHoursPerDay)} hrs on an average shift worked`} />
         <Tile label="Beyond the shift" value={n1.format(head.extraShare)} unit="%" icon={Flame}
           tone="amber" sub={`${hrs(head.extraHours)} of overtime`} />
-        <Tile label="Weekly offs worked" value={n0.format(head.weekOffRows)} icon={CalendarDays}
-          tone="rose" sub={`${hrs(head.weekOffHours)} on off days`} />
+        <Tile label="Came in on an off day" value={n0.format(head.weekOffRows)}
+          icon={CalendarDays} tone="rose" sub={`${hrs(head.weekOffHours)} on those days`} />
         <Tile label="Night shifts" value={n0.format(data.shifts.night)} icon={Moon} tone="violet"
           sub={`${n0.format(data.shifts.day)} day shifts`} />
         <Tile label="Needs a look" value={n0.format(head.flagged)} icon={AlertTriangle}
@@ -629,13 +690,39 @@ function ShiftsScreen({ data, head }: { data: Dashboard; head: Dashboard['headli
         <ShiftStarts shifts={s} />
       </Chart>
 
+      {(data.unreadShifts?.length ?? 0) > 0 && (
+        <Panel title="Shift times the page could not read"
+          note="Printed exactly as the register has them, commonest first. These rows count
+                no shift time and are neither day nor night — nothing is guessed at, because a
+                guessed shift produces an on-site span nobody can check. Send this list over
+                and the page can be taught to read them.">
+          <div className="px-4 pb-4 flex flex-wrap gap-2">
+            {data.unreadShifts!.map(u => (
+              <span key={u.text}
+                className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg
+                           bg-amber-50 ring-1 ring-amber-200 text-[12px] text-slate-700">
+                <code className="font-mono">{u.text}</code>
+                <span className="text-[11px] font-bold text-amber-700 tabular-nums">
+                  {n0.format(u.rows)}
+                </span>
+              </span>
+            ))}
+          </div>
+        </Panel>
+      )}
+
       <Panel title="Weekly offs worked"
-        note="Days somebody came in on their own off day. The cost a monthly hours figure hides.">
-        <div className="px-4 pb-4 grid sm:grid-cols-3 gap-3">
+        note="Days somebody came in on their own off day — the row is marked as an off day and
+              has hours against it. An off day actually taken is counted apart from these and is
+              not a cost to anybody.">
+        <div className="px-4 pb-4 grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <Figure value={n0.format(head.weekOffRows)} label="shifts worked on an off day" />
           <Figure value={hrs(head.weekOffHours)} label="hours on those days" />
           <Figure value={head.rows ? `${Math.round((head.weekOffRows / head.rows) * 100)}%` : '0%'}
-            label="of all shifts filed" />
+            label="of all rows filed" />
+          {head.restDays != null && (
+            <Figure value={n0.format(head.restDays)} label="off days taken, not worked" />
+          )}
         </div>
       </Panel>
     </div>
@@ -790,10 +877,10 @@ const INPUT = 'px-2.5 py-2 rounded-lg bg-white ring-1 ring-slate-200 text-[12px]
 
 /* Which preset the current dates correspond to, so the strip highlights the
    one that is on rather than nothing once a date is typed by hand. */
-function presetOf(f: Filters): PresetKey | '' {
+function presetOf(f: Filters, span: Span): PresetKey | '' {
   if (!f.from && !f.to) return 'all';
   for (const k of ['7', '30', 'month', 'last'] as PresetKey[]) {
-    const p = preset(k);
+    const p = preset(k, span);
     if (p.from === f.from && p.to === f.to) return k;
   }
   return '';

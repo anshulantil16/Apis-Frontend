@@ -564,14 +564,24 @@ real register was in it.
 - The search box is debounced 350ms into `filters.q`; the server matches a
   name **or** an employee number from that one box, because nobody knows
   which of the two they have in front of them.
-- `preset()` computes its windows against **today**, not against the loaded
-  data, so "this month" means this month and an empty result says so.
-  `presetOf()` reads the current dates back, so the strip still highlights
-  the preset that is on.
 - **Light ground, like the rest of the intranet.** It was built dark once
   and that was wrong: the page sits inside the shell's light content area,
   so a dark slab in the middle of it read as a different product. The tiles
   carry their tone as a left edge and the icon's colour rather than as a
   fill — six filled cards in a row is a row with no hierarchy in it.
+- **The filter rail offers only what the registers hold.** `data.filters`
+  carries the date `span`, and which day/night and working/off choices
+  exist; the date boxes are clamped to the span, a dropdown with one real
+  choice is not rendered, and the span is printed on the rail. The presets
+  are anchored on the **last day of the register**, not on today — a sheet
+  is uploaded after the period it covers, so "the last 7 days" against
+  today's clock answers nothing the moment it is a month old, and an empty
+  screen is indistinguishable from a plant that filed nothing. Each month
+  preset is labelled with the month it actually is.
+- "Came in on an off day" means marked as an off day **and** with hours on
+  it. An off day taken is `restDays` and is shown beside it, never added in.
+- The Shifts screen prints the shift spellings the parser could not read,
+  with counts. That list is the fix for an unreadable register, so do not
+  hide it behind a "needs a look" tab.
 - The chart hues are the validated 600-level steps as published
   (`#0d9488`, `#f59e0b`, `#e11d48`, `#7c3aed`). Do not re-pick them by eye.
