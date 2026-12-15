@@ -162,23 +162,20 @@ export function ManpowerPage() {
   const clear = () => { setFilters({}); setTyped(''); };
 
   return (
-    <div className="-m-4 md:-m-6 p-4 md:p-6 min-h-full bg-[#070B14]
-                    bg-[radial-gradient(900px_500px_at_15%_-10%,rgba(245,158,11,.10),transparent),radial-gradient(800px_500px_at_85%_0%,rgba(34,211,238,.08),transparent)]">
-      <div className="space-y-4">
+    <div className="space-y-4">
 
         {/* ================================================== masthead */}
-        <header className="relative overflow-hidden rounded-2xl ring-1 ring-white/10
-                           bg-gradient-to-br from-white/[.08] to-white/[.02] backdrop-blur px-5 py-4">
+        <header className="rounded-xl bg-white ring-1 ring-slate-200/80 px-5 py-4">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
               <div className="flex items-center gap-2.5">
-                <span className="w-9 h-9 grid place-items-center rounded-xl bg-amber-500/15
-                                 ring-1 ring-amber-400/30">
-                  <Factory className="w-4 h-4 text-amber-300" />
+                <span className="w-9 h-9 grid place-items-center rounded-xl bg-amber-50
+                                 ring-1 ring-amber-200">
+                  <Factory className="w-4 h-4 text-amber-600" />
                 </span>
                 <div>
-                  <h2 className="text-[17px] font-black text-white leading-tight">Plant Manpower</h2>
-                  <p className="text-[11px] text-slate-400">
+                  <h2 className="text-[17px] font-black text-slate-900 leading-tight">Plant Manpower</h2>
+                  <p className="text-[11px] text-slate-500">
                     The daily register, from every plant, in one place
                   </p>
                 </div>
@@ -195,20 +192,19 @@ export function ManpowerPage() {
             <div className="flex flex-wrap items-center gap-2">
               <input value={unit} onChange={e => setUnit(e.target.value)} id="manpower-unit"
                 placeholder="Plant / unit (optional)"
-                className="w-40 px-3 py-2 rounded-xl bg-white/[.06] ring-1 ring-white/10 text-[12px]
-                           text-white placeholder:text-slate-500 focus:outline-none
-                           focus:ring-2 focus:ring-amber-400/50" />
+                className="w-40 px-3 py-2 rounded-lg bg-white ring-1 ring-slate-200 text-[12px]
+                           text-slate-700 placeholder:text-slate-400 focus:outline-none
+                           focus:ring-2 focus:ring-amber-400" />
               <button onClick={() => void downloadManpowerTemplate()}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/[.06]
-                           ring-1 ring-white/10 text-[12px] font-bold text-slate-200
-                           hover:bg-white/[.12] transition">
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white
+                           ring-1 ring-slate-200 text-[12px] font-bold text-slate-700
+                           hover:bg-slate-50 transition">
                 <Download className="w-3.5 h-3.5" />Template
               </button>
               <button onClick={() => filePicker.current?.click()} disabled={busy}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12px]
-                           font-black text-slate-900 bg-gradient-to-r from-amber-400 to-amber-500
-                           hover:from-amber-300 hover:to-amber-400 transition disabled:opacity-60
-                           shadow-[0_0_24px_-4px_rgba(251,191,36,.5)]">
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-[12px]
+                           font-black text-white bg-amber-500 hover:bg-amber-600 transition
+                           disabled:opacity-60 shadow-sm">
                 {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
                       : <UploadCloud className="w-3.5 h-3.5" />}
                 {busy ? 'Reading…' : 'Upload register'}
@@ -221,26 +217,26 @@ export function ManpowerPage() {
 
         {/* ================================================== messages */}
         {note && (
-          <div className="flex items-start gap-2 rounded-xl bg-teal-400/10 ring-1 ring-teal-400/30 px-4 py-3">
-            <CheckCircle2 className="w-4 h-4 text-teal-300 mt-0.5 flex-shrink-0" />
-            <p className="text-[12px] font-semibold text-teal-100 flex-1">{note}</p>
-            <button onClick={() => setNote('')} className="text-teal-300 hover:text-white">
+          <div className="flex items-start gap-2 rounded-xl bg-teal-50 ring-1 ring-teal-200 px-4 py-3">
+            <CheckCircle2 className="w-4 h-4 text-teal-600 mt-0.5 flex-shrink-0" />
+            <p className="text-[12px] font-semibold text-teal-900 flex-1">{note}</p>
+            <button onClick={() => setNote('')} className="text-teal-700 hover:text-teal-900">
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
         )}
         {error && (
-          <div className="rounded-xl bg-rose-500/10 ring-1 ring-rose-400/30 px-4 py-3">
+          <div className="rounded-xl bg-rose-50 ring-1 ring-rose-200 px-4 py-3">
             <div className="flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 text-rose-300 mt-0.5 flex-shrink-0" />
-              <p className="text-[12px] font-semibold text-rose-100 flex-1">{error}</p>
+              <AlertTriangle className="w-4 h-4 text-rose-600 mt-0.5 flex-shrink-0" />
+              <p className="text-[12px] font-semibold text-rose-900 flex-1">{error}</p>
               <button onClick={() => { setError(''); setProblems([]); }}
-                className="text-rose-300 hover:text-white"><X className="w-3.5 h-3.5" /></button>
+                className="text-rose-700 hover:text-rose-900"><X className="w-3.5 h-3.5" /></button>
             </div>
             {problems.length > 0 && (
               <ul className="mt-2 pl-6 space-y-0.5 max-h-48 overflow-y-auto">
                 {problems.map((p, i) => (
-                  <li key={i} className="text-[11px] text-rose-200/90 list-disc">{p}</li>
+                  <li key={i} className="text-[11px] text-rose-800 list-disc">{p}</li>
                 ))}
               </ul>
             )}
@@ -251,17 +247,16 @@ export function ManpowerPage() {
         {!loading && data?.empty && active === 0 && (
           <Panel>
             <div className="px-6 py-14 text-center">
-              <FileSpreadsheet className="w-10 h-10 mx-auto text-slate-600" />
-              <h3 className="mt-3 text-[15px] font-black text-white">No register loaded yet</h3>
-              <p className="mt-2 text-[12px] text-slate-400 max-w-md mx-auto leading-relaxed">
+              <FileSpreadsheet className="w-10 h-10 mx-auto text-slate-300" />
+              <h3 className="mt-3 text-[15px] font-black text-slate-800">No register loaded yet</h3>
+              <p className="mt-2 text-[12px] text-slate-500 max-w-md mx-auto leading-relaxed">
                 Upload the register the plant already keeps — an .xlsx or a .csv with one row per
                 person per day. The column headings are matched loosely, so the plant's own sheet
                 usually uploads as it is. Only a row with no date or no name is ever refused.
               </p>
               <button onClick={() => void downloadManpowerTemplate()}
-                className="mt-5 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/[.08]
-                           ring-1 ring-white/15 text-white text-[12px] font-bold
-                           hover:bg-white/[.14] transition">
+                className="mt-5 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900
+                           text-white text-[12px] font-bold hover:bg-slate-800 transition">
                 <Download className="w-3.5 h-3.5" />Download the template
               </button>
             </div>
@@ -271,16 +266,16 @@ export function ManpowerPage() {
         {(hasData || active > 0) && data && (
           <>
             {/* ========================================== filter rail */}
-            <div className="sticky top-0 z-20 rounded-2xl ring-1 ring-white/10 bg-[#0B1220]/90
-                            backdrop-blur-xl px-3 py-2.5">
+            <div className="sticky top-0 z-20 rounded-xl ring-1 ring-slate-200/80 bg-white/95
+                            backdrop-blur px-3 py-2.5 shadow-sm">
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative">
-                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500" />
+                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
                   <input value={typed} onChange={e => setTyped(e.target.value)} id="manpower-q"
                     placeholder="Name or employee number"
-                    className="w-56 pl-8 pr-3 py-2 rounded-lg bg-white/[.05] ring-1 ring-white/10
-                               text-[12px] text-white placeholder:text-slate-500 focus:outline-none
-                               focus:ring-2 focus:ring-amber-400/50" />
+                    className="w-56 pl-8 pr-3 py-2 rounded-lg bg-white ring-1 ring-slate-200
+                               text-[12px] text-slate-700 placeholder:text-slate-400
+                               focus:outline-none focus:ring-2 focus:ring-amber-400" />
                 </div>
 
                 <Segmented value={presetOf(filters)} onChange={k => set(preset(k))} options={[
@@ -290,7 +285,7 @@ export function ManpowerPage() {
 
                 <input type="date" id="manpower-from" value={filters.from || ''} title="From"
                   onChange={e => set({ from: e.target.value })} className={INPUT} />
-                <span className="text-slate-600 text-[11px]">→</span>
+                <span className="text-slate-400 text-[11px]">→</span>
                 <input type="date" id="manpower-to" value={filters.to || ''} title="To"
                   onChange={e => set({ to: e.target.value })} className={INPUT} />
 
@@ -332,12 +327,12 @@ export function ManpowerPage() {
                 {active > 0 && (
                   <button onClick={clear}
                     className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg text-[11px]
-                               font-bold text-amber-300 bg-amber-400/10 ring-1 ring-amber-400/25
-                               hover:bg-amber-400/20 transition">
+                               font-bold text-amber-700 bg-amber-50 ring-1 ring-amber-200
+                               hover:bg-amber-100 transition">
                     <X className="w-3 h-3" />Clear
                   </button>
                 )}
-                {loading && <Loader2 className="w-4 h-4 animate-spin text-amber-300" />}
+                {loading && <Loader2 className="w-4 h-4 animate-spin text-amber-500" />}
               </div>
             </div>
 
@@ -351,12 +346,12 @@ export function ManpowerPage() {
                   <button key={t.id} onClick={() => setTab(t.id)} title={t.hint}
                     className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[12px]
                                font-bold transition-all ring-1
-                               ${on ? 'bg-amber-400/15 text-amber-200 ring-amber-400/40 shadow-[0_0_20px_-6px_rgba(251,191,36,.6)]'
-                                    : 'bg-white/[.04] text-slate-400 ring-white/10 hover:text-white hover:bg-white/[.08]'}`}>
+                               ${on ? 'bg-amber-500 text-white ring-amber-500 shadow-sm'
+                                    : 'bg-white text-slate-600 ring-slate-200 hover:text-slate-900 hover:bg-slate-50'}`}>
                     <t.icon className="w-3.5 h-3.5" />{t.label}
                     {!!count && (
                       <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-black
-                        ${on ? 'bg-amber-400/25 text-amber-100' : 'bg-white/10 text-slate-300'}`}>
+                        ${on ? 'bg-white/25 text-white' : 'bg-slate-100 text-slate-600'}`}>
                         {n0.format(count)}
                       </span>
                     )}
@@ -369,16 +364,16 @@ export function ManpowerPage() {
             {!hasData && !loading ? (
               <Panel>
                 <div className="px-6 py-12 text-center">
-                  <Search className="w-8 h-8 mx-auto text-slate-600" />
-                  <p className="mt-3 text-[13px] font-bold text-white">
+                  <Search className="w-8 h-8 mx-auto text-slate-300" />
+                  <p className="mt-3 text-[13px] font-bold text-slate-800">
                     Nothing matches these filters
                   </p>
-                  <p className="mt-1 text-[12px] text-slate-400">
+                  <p className="mt-1 text-[12px] text-slate-500">
                     The register is loaded — this combination just has no rows in it.
                   </p>
                   <button onClick={clear}
-                    className="mt-4 px-3.5 py-2 rounded-lg text-[11px] font-bold text-amber-300
-                               bg-amber-400/10 ring-1 ring-amber-400/25 hover:bg-amber-400/20">
+                    className="mt-4 px-3.5 py-2 rounded-lg text-[11px] font-bold text-amber-700
+                               bg-amber-50 ring-1 ring-amber-200 hover:bg-amber-100">
                     Clear the filters
                   </button>
                 </div>
@@ -402,12 +397,11 @@ export function ManpowerPage() {
           </>
         )}
 
-        {loading && !data && (
-          <div className="py-20 text-center">
-            <Loader2 className="w-6 h-6 animate-spin text-amber-300 mx-auto" />
-          </div>
-        )}
-      </div>
+      {loading && !data && (
+        <div className="py-20 text-center">
+          <Loader2 className="w-6 h-6 animate-spin text-amber-500 mx-auto" />
+        </div>
+      )}
     </div>
   );
 }
@@ -452,8 +446,8 @@ function Overview({ data, head }: { data: Dashboard; head: Dashboard['headline']
             {top.map(d => (
               <div key={d.department}>
                 <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-[12px] font-bold text-white truncate">{d.department}</span>
-                  <span className="text-[11px] text-slate-400 tabular-nums flex-shrink-0">
+                  <span className="text-[12px] font-bold text-slate-800 truncate">{d.department}</span>
+                  <span className="text-[11px] text-slate-500 tabular-nums flex-shrink-0">
                     {n0.format(d.totalHours)} hrs
                   </span>
                 </div>
@@ -476,8 +470,8 @@ function Overview({ data, head }: { data: Dashboard; head: Dashboard['headline']
             <Rule icon={Moon} tone="rose" title="A weekly off"
               formula="Total = extra alone"
               body="The person was not on shift at all, so every hour worked is extra. There is no 8.5 to add." />
-            <p className="sm:col-span-2 text-[11px] text-slate-400 leading-relaxed">
-              The weekly off is <strong className="text-slate-200">per person, not per date</strong>,
+            <p className="sm:col-span-2 text-[11px] text-slate-500 leading-relaxed">
+              The weekly off is <strong className="text-slate-700">per person, not per date</strong>,
               and comes from what the plant wrote in the Remark column — a continuous plant rosters
               its off days across the week. On 01-11-2026, itself a Sunday, one department marked
               its rows "Sunday" and another worked a normal day, and both were filled in correctly.
@@ -492,15 +486,15 @@ function Overview({ data, head }: { data: Dashboard; head: Dashboard['headline']
 function Rule({ icon: Icon, tone, title, formula, body }: {
   icon: typeof Sun; tone: 'teal' | 'rose'; title: string; formula: string; body: string;
 }) {
-  const t = tone === 'teal' ? 'text-teal-300 ring-teal-400/25 bg-teal-400/[.07]'
-                            : 'text-rose-300 ring-rose-400/25 bg-rose-400/[.07]';
+  const t = tone === 'teal' ? 'text-teal-600 ring-teal-200 bg-teal-50/70'
+                            : 'text-rose-600 ring-rose-200 bg-rose-50/70';
   return (
     <div className={`rounded-xl ring-1 p-3 ${t}`}>
-      <p className="flex items-center gap-1.5 text-[12px] font-black text-white">
+      <p className="flex items-center gap-1.5 text-[12px] font-black text-slate-900">
         <Icon className="w-3.5 h-3.5" />{title}
       </p>
-      <p className="mt-1.5 font-mono text-[11px] text-slate-200">{formula}</p>
-      <p className="mt-1.5 text-[11px] text-slate-400 leading-relaxed">{body}</p>
+      <p className="mt-1.5 font-mono text-[11px] text-slate-700">{formula}</p>
+      <p className="mt-1.5 text-[11px] text-slate-500 leading-relaxed">{body}</p>
     </div>
   );
 }
@@ -542,7 +536,7 @@ function Departments({ data, onPick }: { data: Dashboard; onPick: (d: string) =>
                 </Td>
                 <Td num>
                   {d.weekOffRows
-                    ? <span className="text-rose-300 font-bold">{d.weekOffRows}</span> : '—'}
+                    ? <span className="text-rose-600 font-bold">{d.weekOffRows}</span> : '—'}
                 </Td>
                 <Td num>{d.flagged ? <Pill tone="amber">{d.flagged}</Pill> : '—'}</Td>
               </Tr>
@@ -593,15 +587,15 @@ function People({ data }: { data: Dashboard }) {
                   </Td>
                   <Td num>
                     {p.weekOffDays
-                      ? <span className="text-rose-300 font-bold">{p.weekOffDays}</span> : '—'}
+                      ? <span className="text-rose-600 font-bold">{p.weekOffDays}</span> : '—'}
                   </Td>
-                  <Td num>{p.nights ? <span className="text-violet-300">{p.nights}</span> : '—'}</Td>
+                  <Td num>{p.nights ? <span className="text-violet-600">{p.nights}</span> : '—'}</Td>
                   <Td num>{n1.format(p.longestDay)}</Td>
                 </Tr>
               ))}
             </Table>
             {people.length > 200 && (
-              <p className="px-4 py-2.5 text-[11px] text-slate-500 border-t border-white/5">
+              <p className="px-4 py-2.5 text-[11px] text-slate-500 border-t border-slate-100">
                 Showing the 200 with the most overtime. Narrow by department, or search a name,
                 for the rest.
               </p>
@@ -650,9 +644,9 @@ function ShiftsScreen({ data, head }: { data: Dashboard; head: Dashboard['headli
 
 function Figure({ value, label }: { value: string; label: string }) {
   return (
-    <div className="rounded-xl bg-white/[.04] ring-1 ring-white/10 px-3 py-3">
-      <p className="text-[22px] font-black tabular-nums text-rose-300">{value}</p>
-      <p className="text-[11px] text-slate-400 mt-0.5">{label}</p>
+    <div className="rounded-xl bg-rose-50/60 ring-1 ring-rose-200 px-3 py-3">
+      <p className="text-[22px] font-black tabular-nums text-rose-600">{value}</p>
+      <p className="text-[11px] text-slate-500 mt-0.5">{label}</p>
     </div>
   );
 }
@@ -678,23 +672,23 @@ function Quality({ data, head, rows, info }: {
         {data.issues.length ? (
           <div className="px-4 pb-4 grid md:grid-cols-2 gap-2.5">
             {data.issues.map(i => (
-              <div key={i.key} className="flex items-start gap-3 rounded-xl bg-amber-400/[.06]
-                                          ring-1 ring-amber-400/20 px-3 py-3">
-                <span className="text-[17px] font-black text-amber-300 tabular-nums min-w-[2.75rem]">
+              <div key={i.key} className="flex items-start gap-3 rounded-xl bg-amber-50/70
+                                          ring-1 ring-amber-200 px-3 py-3">
+                <span className="text-[17px] font-black text-amber-600 tabular-nums min-w-[2.75rem]">
                   {n0.format(i.rows)}
                 </span>
                 <div>
-                  <p className="text-[12px] font-bold text-white">{i.label}</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">{i.why}</p>
+                  <p className="text-[12px] font-bold text-slate-800">{i.label}</p>
+                  <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">{i.why}</p>
                 </div>
               </div>
             ))}
           </div>
         ) : (
           <div className="px-4 pb-6 pt-2 text-center">
-            <BadgeCheck className="w-8 h-8 mx-auto text-teal-400" />
-            <p className="mt-2 text-[13px] font-bold text-white">Every row adds up</p>
-            <p className="text-[11px] text-slate-400">Nothing in this scope disagrees with itself.</p>
+            <BadgeCheck className="w-8 h-8 mx-auto text-teal-500" />
+            <p className="mt-2 text-[13px] font-bold text-slate-800">Every row adds up</p>
+            <p className="text-[11px] text-slate-500">Nothing in this scope disagrees with itself.</p>
           </div>
         )}
       </Panel>
@@ -722,7 +716,7 @@ function RowTable({ rows, info, title }: {
               <Td bold>
                 {r.name}
                 {r.issues.length > 0 && (
-                  <span className="block text-[10px] text-amber-300/90 font-semibold mt-1
+                  <span className="block text-[10px] text-amber-700 font-semibold mt-1
                                    whitespace-normal max-w-md leading-snug">
                     {r.issues.join(' ')}
                   </span>
@@ -741,7 +735,7 @@ function RowTable({ rows, info, title }: {
               <Td num bold>{n1.format(r.totalHours)}</Td>
               <Td>
                 {r.weekOff ? <Pill tone="rose">{r.remark || 'Weekly off'}</Pill>
-                           : (r.remark || <span className="text-slate-500">Working day</span>)}
+                           : (r.remark || <span className="text-slate-400">Working day</span>)}
               </Td>
             </Tr>
           ))}
@@ -775,8 +769,8 @@ function Uploads({ data, onDelete }: {
                   <button onClick={() => onDelete(u.id, u.fileName || 'register')}
                     title="Remove this upload and all of its rows"
                     className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px]
-                               font-bold text-rose-300 bg-rose-500/10 ring-1 ring-rose-400/25
-                               hover:bg-rose-500/20 transition">
+                               font-bold text-rose-700 bg-rose-50 ring-1 ring-rose-200
+                               hover:bg-rose-100 transition">
                     <Trash2 className="w-3 h-3" />Remove
                   </button>
                 )}
@@ -791,9 +785,8 @@ function Uploads({ data, onDelete }: {
 
 /* ----------------------------------------------------------- small pieces */
 
-const INPUT = 'px-2.5 py-2 rounded-lg bg-white/[.05] ring-1 ring-white/10 text-[12px] '
-            + 'text-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-400/50 '
-            + '[color-scheme:dark]';
+const INPUT = 'px-2.5 py-2 rounded-lg bg-white ring-1 ring-slate-200 text-[12px] '
+            + 'text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-400';
 
 /* Which preset the current dates correspond to, so the strip highlights the
    one that is on rather than nothing once a date is typed by hand. */
@@ -811,12 +804,12 @@ function Segmented({ value, onChange, options }: {
   options: { k: PresetKey; label: string }[];
 }) {
   return (
-    <div className="inline-flex rounded-lg bg-white/[.05] ring-1 ring-white/10 p-0.5">
+    <div className="inline-flex rounded-lg bg-slate-100 ring-1 ring-slate-200 p-0.5">
       {options.map(o => (
         <button key={o.k} onClick={() => onChange(o.k)}
           className={`px-2.5 py-1.5 rounded-md text-[11px] font-bold transition
-                     ${value === o.k ? 'bg-amber-400/20 text-amber-200'
-                                     : 'text-slate-400 hover:text-white'}`}>
+                     ${value === o.k ? 'bg-white text-amber-700 shadow-sm ring-1 ring-amber-200'
+                                     : 'text-slate-500 hover:text-slate-800'}`}>
           {o.label}
         </button>
       ))}

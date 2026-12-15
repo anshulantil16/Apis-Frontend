@@ -568,7 +568,10 @@ real register was in it.
   data, so "this month" means this month and an empty result says so.
   `presetOf()` reads the current dates back, so the strip still highlights
   the preset that is on.
-- The page paints its own dark ground (`-m-4 md:-m-6` then its own padding,
-  so it fills the shell's content area). The chart inks in
-  `ManpowerCharts.tsx` are the dark-ground slate steps; **the four series
-  hues are unchanged** — they were validated against both surfaces.
+- **Light ground, like the rest of the intranet.** It was built dark once
+  and that was wrong: the page sits inside the shell's light content area,
+  so a dark slab in the middle of it read as a different product. The tiles
+  carry their tone as a left edge and the icon's colour rather than as a
+  fill — six filled cards in a row is a row with no hierarchy in it.
+- The chart hues are the validated 600-level steps as published
+  (`#0d9488`, `#f59e0b`, `#e11d48`, `#7c3aed`). Do not re-pick them by eye.

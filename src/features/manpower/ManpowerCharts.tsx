@@ -6,10 +6,8 @@
    normal-vision pair 25.6. Do not swap them for Tailwind's chip colours —
    that set was tested and FAILED at ΔE 12.7.
 
-   This page has a dark ground, so the grid and axis inks are the slate
-   steps that hold 4.5:1 on it rather than the light-mode ones. The series
-   hues themselves are unchanged: they were validated against both
-   surfaces.
+   The page has a light ground, so these are the validated steps as
+   published — the 600-level hues that hold their contrast on white.
 
    One axis per chart, always. Hours and head-count are different units, so
    they are two charts rather than two y-scales on one. */
@@ -20,13 +18,13 @@ import {
 
 import type { DayPoint, DeptRow, Shifts } from './api';
 
-export const TEAL = '#2dd4bf';
-export const AMBER = '#fbbf24';
-export const ROSE = '#fb7185';
-export const VIOLET = '#a78bfa';
+export const TEAL = '#0d9488';
+export const AMBER = '#f59e0b';
+export const ROSE = '#e11d48';
+export const VIOLET = '#7c3aed';
 
-const AXIS = { fontSize: 11, fill: '#94a3b8' };
-const GRID = '#1e293b';
+const AXIS = { fontSize: 11, fill: '#64748b' };
+const GRID = '#e2e8f0';
 const dayLabel = (iso: string) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
 
 /* Recharts 3 hands a formatter `ValueType | undefined`, so every figure is
@@ -35,13 +33,12 @@ const num = (v: unknown) => (typeof v === 'number' ? v : Number(v ?? 0));
 
 const tip = {
   contentStyle: {
-    fontSize: 12, borderRadius: 12, border: '1px solid #1e293b',
-    background: 'rgba(8,13,24,.96)', color: '#e2e8f0',
-    boxShadow: '0 12px 32px rgba(0,0,0,.5)',
+    fontSize: 12, borderRadius: 10, border: '1px solid #e2e8f0',
+    background: '#ffffff', boxShadow: '0 10px 28px rgba(15,23,42,.12)',
   },
-  labelStyle: { fontWeight: 700, color: '#fbbf24' },
-  itemStyle: { color: '#cbd5e1' },
-  cursor: { fill: 'rgba(148,163,184,.08)' },
+  labelStyle: { fontWeight: 700, color: '#0f172a' },
+  itemStyle: { color: '#475569' },
+  cursor: { fill: 'rgba(100,116,139,.07)' },
 };
 
 /* Hours day by day: on shift and beyond shift, stacked. Both are hours, so
@@ -56,11 +53,11 @@ export function HoursTrend({ data }: { data: DayPoint[] }) {
       <AreaChart data={rows} margin={{ top: 6, right: 10, left: -18, bottom: 0 }}>
         <defs>
           <linearGradient id="mpShift" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={TEAL} stopOpacity={0.45} />
+            <stop offset="0%" stopColor={TEAL} stopOpacity={0.3} />
             <stop offset="100%" stopColor={TEAL} stopOpacity={0.04} />
           </linearGradient>
           <linearGradient id="mpExtra" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={AMBER} stopOpacity={0.55} />
+            <stop offset="0%" stopColor={AMBER} stopOpacity={0.38} />
             <stop offset="100%" stopColor={AMBER} stopOpacity={0.05} />
           </linearGradient>
         </defs>
@@ -69,9 +66,9 @@ export function HoursTrend({ data }: { data: DayPoint[] }) {
         <YAxis tick={AXIS} tickLine={false} axisLine={false} />
         <Tooltip {...tip} formatter={(v, n) =>
           [`${num(v)} hrs`, n === 'shiftHours' ? 'On shift' : 'Beyond shift']} />
-        <Legend wrapperStyle={{ fontSize: 11, color: '#94a3b8' }} iconType="circle"
+        <Legend wrapperStyle={{ fontSize: 11 }} iconType="circle"
           formatter={v => (
-            <span style={{ color: '#94a3b8' }}>
+            <span style={{ color: '#475569' }}>
               {v === 'shiftHours' ? 'On shift' : 'Beyond shift'}
             </span>
           )} />
@@ -99,7 +96,7 @@ export function HeadcountTrend({ data }: { data: DayPoint[] }) {
         <Tooltip {...tip} formatter={v => [`${num(v)} people`, 'On the register']} />
         {sundays.map(label => (
           <ReferenceLine key={label} x={label} stroke={ROSE} strokeDasharray="2 4"
-            strokeOpacity={0.5} />
+            strokeOpacity={0.45} />
         ))}
         <Line type="monotone" dataKey="people" stroke={VIOLET} strokeWidth={2.5}
           dot={{ r: 3, fill: VIOLET, strokeWidth: 0 }} activeDot={{ r: 6 }} />
