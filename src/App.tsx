@@ -30,6 +30,7 @@ const ApisWallPage = lazy(() => import('./features/wall').then(m => ({ default: 
 const TalentMatchPage = lazy(() => import('./features/talentmatch').then(m => ({ default: m.TalentMatchPage })));
 const CtcCalculatorPage = lazy(() => import('./features/ctc').then(m => ({ default: m.CtcCalculatorPage })));
 const NpdTrackerPage = lazy(() => import('./features/npd').then(m => ({ default: m.NpdTrackerPage })));
+const ManpowerPage = lazy(() => import('./features/manpower').then(m => ({ default: m.ManpowerPage })));
 const SignInsPage = lazy(() => import('./features/portal/SignInsPage').then(m => ({ default: m.SignInsPage })));
 const ChatPage = lazy(() => import('./features/chat').then(m => ({ default: m.ChatPage })));
 const InsurancePage = lazy(() => import('./features/insurance').then(m => ({ default: m.InsurancePage })));
@@ -48,7 +49,7 @@ import { pushRecentTool, type QuickAccessId } from './features/home/IntranetHome
 import { PortalGate } from './features/portal/PortalGate';
 import type { PortalUser } from './features/portal/session';
 
-type AppView = 'home' | 'extractor' | 'performance' | 'appraisal' | 'goal-setting' | 'eom' | 'pms' | 'offer-letters' | 'offer-approvals' | 'tada' | 'salesiq' | 'helpdesk' | 'apis-tree' | 'policies' | 'apis-wall' | 'talent-match' | 'ctc-calculator' | 'npd-tracker' | 'sign-ins' | 'insurance' | 'attendance' | 'chat' | 'admin-console';
+type AppView = 'home' | 'extractor' | 'performance' | 'appraisal' | 'goal-setting' | 'eom' | 'pms' | 'offer-letters' | 'offer-approvals' | 'tada' | 'salesiq' | 'helpdesk' | 'apis-tree' | 'policies' | 'apis-wall' | 'talent-match' | 'ctc-calculator' | 'npd-tracker' | 'sign-ins' | 'insurance' | 'attendance' | 'manpower' | 'chat' | 'admin-console';
 
 /* Header caption per view. The shell renders the sidebar and header for every
    screen, so tools never draw their own top-level chrome. */
@@ -75,6 +76,7 @@ const VIEW_META: Record<AppView, { title: string; subtitle: string }> = {
   'sign-ins':        { title: 'Sign-ins',             subtitle: 'Who signs in to the intranet' },
   'insurance':       { title: 'Medical Insurance',   subtitle: 'Health cover & claims' },
   'attendance':      { title: 'Attendance',          subtitle: 'Live from Pocket HRMS' },
+  'manpower':        { title: 'Plant Manpower',      subtitle: 'The plants\' daily register' },
   'admin-console':   { title: 'Administrator',       subtitle: 'People, Access & Master Data' },
 };
 
@@ -252,6 +254,8 @@ function Workspace({ session }: { session: { user: PortalUser; signOut: () => vo
         <CtcCalculatorPage isSuperadmin={session.user.is_superadmin} />
       ) : view === 'npd-tracker' ? (
         <NpdTrackerPage />
+      ) : view === 'manpower' ? (
+        <ManpowerPage />
       ) : view === 'sign-ins' ? (
         <SignInsPage />
       ) : view === 'insurance' ? (

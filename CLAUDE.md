@@ -525,3 +525,28 @@ that vanishes the moment you glance at it is worse than no greeting.
 
 The bell in `IntranetShell` now has a real backend behind it. The comment
 saying otherwise is gone; wishes and unread messages both feed it.
+
+## Plant Manpower (`src/features/manpower/`)
+
+The plants' daily manpower register, uploaded as a sheet (.xlsx or .csv).
+Granted separately (`AppKey.MANPOWER`), in the sidebar's Resources section
+beside Attendance.
+
+**Nothing on this page derives a figure the server already answered.** Every
+number comes from `GET /api/manpower/dashboard/`, which computes it over the
+rows in scope — the cards, the charts and the tables therefore cannot
+disagree. The `rows/` endpoint is for the table alone and is capped at
+3,000; the figures above it are over every row in scope, never over that
+slice. Read the backend CLAUDE.md before changing anything about the two
+totalling rules — the page explains them on screen and that wording is the
+product.
+
+- **The hours and the head-count are two charts, not two axes.** They are
+  different units; one plot would invent a relationship that is not in the
+  data.
+- The four hues are the ones already validated for the attendance
+  dashboards — teal, amber, rose, violet. Do not re-pick them by eye.
+- **"Needs a look" is a toggle, not a filter panel.** It is the question the
+  tile raises, and the register table answers it in place.
+- Every table's horizontal scroller is paired with `overflow-y-hidden`, per
+  the double-scrollbar rule above.
