@@ -66,7 +66,7 @@ export interface Dashboard {
   shifts: Shifts;
   issues: IssueKind[];
   uploads: ManpowerUpload[];
-  filters: { departments: string[]; units: string[] };
+  filters: { departments: string[]; designations: string[]; units: string[] };
 }
 
 export interface RegisterRow {
@@ -74,12 +74,24 @@ export interface RegisterRow {
   date: string; department: string; name: string; code: string;
   designation: string; shiftText: string;
   shiftStart: string | null; shiftEnd: string | null; spanMinutes: number | null;
+  /* Decided once at parse time from the shift's start hour and stored on
+     the row — a shift that could not be read is neither day nor night. */
+  night: boolean;
   shiftHours: number; extraHours: number; totalHours: number;
   remark: string; weekOff: boolean; issues: string[];
 }
 
 export interface Filters {
   from?: string; to?: string; department?: string; unit?: string;
+  designation?: string;
+  /* A name or an employee number — one box, because nobody knows which of
+     the two they have in front of them. */
+  q?: string;
+  /* 'day' | 'night' | 'unknown'. Reads the stored flag on the row, never a
+     SQL hour expression. */
+  shift?: string;
+  /* 'working' | 'off'. */
+  daytype?: string;
   upload?: number | ''; flagged?: boolean;
 }
 
@@ -98,6 +110,10 @@ function query(f: Filters) {
   if (f.to) q.set('to', f.to);
   if (f.department) q.set('department', f.department);
   if (f.unit) q.set('unit', f.unit);
+  if (f.designation) q.set('designation', f.designation);
+  if (f.q) q.set('q', f.q);
+  if (f.shift) q.set('shift', f.shift);
+  if (f.daytype) q.set('daytype', f.daytype);
   if (f.upload) q.set('upload', String(f.upload));
   if (f.flagged) q.set('flagged', '1');
   const s = q.toString();

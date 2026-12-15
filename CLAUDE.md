@@ -550,3 +550,25 @@ product.
   tile raises, and the register table answers it in place.
 - Every table's horizontal scroller is paired with `overflow-y-hidden`, per
   the double-scrollbar rule above.
+
+**It is six screens behind one filter rail, not one long scroll.** Overview,
+Departments, People, Shifts, Needs a look, Register, Uploads — each answers
+one question, and the filters apply to all of them at once, so a plant head
+picks their department once and reads every screen scoped to it. The first
+build was a single page of stacked panels and was unreadable by the time a
+real register was in it.
+
+- **Needs a look is a tab, not a toggle.** `onlyFlagged` is derived from
+  which tab is open, so the flagged rows and the full register are one
+  request shape and the two screens can never disagree about a total.
+- The search box is debounced 350ms into `filters.q`; the server matches a
+  name **or** an employee number from that one box, because nobody knows
+  which of the two they have in front of them.
+- `preset()` computes its windows against **today**, not against the loaded
+  data, so "this month" means this month and an empty result says so.
+  `presetOf()` reads the current dates back, so the strip still highlights
+  the preset that is on.
+- The page paints its own dark ground (`-m-4 md:-m-6` then its own padding,
+  so it fills the shell's content area). The chart inks in
+  `ManpowerCharts.tsx` are the dark-ground slate steps; **the four series
+  hues are unchanged** — they were validated against both surfaces.
