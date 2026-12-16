@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Upload, FileSpreadsheet, Users, Plus, Trash2, Save, Send, FlaskConical,
-  AlertOctagon, Clock, Search, Mail, History, CheckCircle2, XCircle, Loader2,
+  AlertOctagon, Clock, Search, Mail, History, CheckCircle2, XCircle, Loader2, X,
 } from 'lucide-react';
 import { apiFetch } from '../portal/session';
 import { apiBase } from '../../apiBase';
@@ -21,16 +21,16 @@ interface Customer {
 interface Recipient { name: string; email: string }
 interface SendLog {
   id: number; kind: string; kindLabel: string; forDate: string; sentAt: string; sentBy: string;
-  recipients: string[]; expired: number; expiring: number; ok: boolean; error: string;
+  recipients: string[]; cc?: string[]; expired: number; expiring: number; ok: boolean; error: string;
 }
 interface State {
-  today: string; warnDays: number; maxRecipients: number;
+  today: string; warnDays: number; maxRecipients: number; maxCc: number;
   config: {
-    recipients: Recipient[]; signedBy: string; autoEnabled: boolean;
+    recipients: Recipient[]; cc: string[]; signedBy: string; autoEnabled: boolean;
     fileName: string; uploadedBy: string; uploadedAt: string; rowCount: number;
   };
   expired: Customer[]; expiring: Customer[];
-  preview: { subject: string; text: string; html: string; from: string; to: string; toName: string };
+  preview: { subject: string; text: string; html: string; from: string; to: string; toName: string; cc: string[] };
   devOnly: boolean;
   lastAuto: SendLog | null;
   uploaded?: { rows: number; skipped: number; problems: string[]; blank: number };
@@ -43,6 +43,9 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   return d as T;
 }
 
+/* "a@x.com, b@y.com" or one per line -> ["a@x.com", "b@y.com"] */
+const splitEmails = (v: string) => v.split(/[\s,;]+/).map(e => e.trim().toLowerCase()).filter(Boolean);
+
 const card = 'rounded-2xl bg-white border border-slate-200 shadow-sm';
 
 export function FssaiReminderPage() {
@@ -52,6 +55,8 @@ export function FssaiReminderPage() {
   const [busy, setBusy] = useState<'' | 'upload' | 'save' | 'test' | 'now'>('');
   const [recips, setRecips] = useState<Recipient[]>([]);
   const [signedBy, setSignedBy] = useState('');
+  const [cc, setCc] = useState<string[]>([]);
+  const [ccDraft, setCcDraft] = useState('');
   const [auto, setAuto] = useState(false);
   const [tab, setTab] = useState<'expired' | 'expiring' | 'preview' | 'history'>('expired');
   const [q, setQ] = useState('');
@@ -63,6 +68,8 @@ export function FssaiReminderPage() {
     setSt(d);
     setRecips(d.config.recipients.length ? d.config.recipients : [{ name: '', email: '' }]);
     setSignedBy(d.config.signedBy);
+    setCc(d.config.cc ?? []);
+    setCcDraft('');
     setAuto(d.config.autoEnabled);
   };
 
@@ -97,13 +104,15 @@ export function FssaiReminderPage() {
 
   const saved = st?.config;
   const dirty = !!saved && (
-    signedBy !== saved.signedBy || auto !== saved.autoEnabled ||
+    signedBy !== saved.signedBy || auto !== saved.autoEnabled || ccDraft.trim() !== '' ||
+    JSON.stringify(cc) !== JSON.stringify(saved.cc ?? []) ||
     JSON.stringify(recips.filter(r => r.name || r.email)) !== JSON.stringify(saved.recipients));
 
   const save = () => run('save', async () => {
     const d = await call<State>('/settings/', {
       method: 'POST',
-      body: JSON.stringify({ recipients: recips, signedBy, autoEnabled: auto }),
+      // Anything still typed in the CC box counts, so Save never drops it.
+      body: JSON.stringify({ recipients: recips, cc: [...cc, ...splitEmails(ccDraft)], signedBy, autoEnabled: auto }),
     });
     adopt(d);
     setNote('Saved.');
@@ -249,6 +258,35 @@ export function FssaiReminderPage() {
             )}
             <p className="text-[11px] text-slate-400 mt-1">Each person gets their own mail — "Dear &lt;name&gt;". Up to {st.maxRecipients}.</p>
 
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mt-4 mb-1">CC</label>
+            <div className="flex flex-wrap gap-1.5 rounded-lg border border-slate-200 px-2 py-1.5 focus-within:ring-2 focus-within:ring-amber-200">
+              {cc.map(e => (
+                <span key={e} className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[12px] text-slate-700">
+                  {e}
+                  <button type="button" title="Remove" onClick={() => setCc(xs => xs.filter(x => x !== e))}
+                    className="text-slate-400 hover:text-rose-600"><X className="w-3 h-3" /></button>
+                </span>
+              ))}
+              {cc.length < st.maxCc && (
+                <input value={ccDraft} placeholder={cc.length ? 'Add another' : 'email@company.com'}
+                  onChange={e => setCcDraft(e.target.value)}
+                  onKeyDown={e => {
+                    if (['Enter', ',', ';', ' ', 'Tab'].includes(e.key) && ccDraft.trim()) {
+                      e.preventDefault();
+                      const add = splitEmails(ccDraft).filter(x => !cc.includes(x));
+                      setCc(xs => [...xs, ...add].slice(0, st.maxCc));
+                      setCcDraft('');
+                    } else if (e.key === 'Backspace' && !ccDraft && cc.length) {
+                      setCc(xs => xs.slice(0, -1));
+                    }
+                  }}
+                  className="flex-1 min-w-[140px] text-[13px] py-0.5 focus:outline-none" />
+              )}
+            </div>
+            <p className="text-[11px] text-slate-400 mt-1">
+              Copied on the mail once (not once per person). Press Enter after each address. Not used for "Test to me".
+            </p>
+
             <label className="mt-4 flex items-start gap-2.5 cursor-pointer select-none">
               <input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)}
                 className="mt-0.5 w-4 h-4 accent-amber-600" />
@@ -371,6 +409,9 @@ export function FssaiReminderPage() {
                     <div className="text-[12px] leading-tight min-w-0">
                       <p className="font-bold text-slate-800 truncate">APIS India <span className="font-normal text-slate-500">&lt;{st.preview.from || 'HR mail account'}&gt;</span></p>
                       <p className="text-slate-500 truncate">to {st.preview.to || 'the people in step 2'}</p>
+                      {st.preview.cc.length > 0 && (
+                        <p className="text-slate-500 truncate">cc {st.preview.cc.join(', ')}</p>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -407,7 +448,7 @@ export function FssaiReminderPage() {
                           <span className="font-normal text-slate-500"> — {h.expired} expired, {h.expiring} expiring</span>
                         </p>
                         <p className="text-[11px] text-slate-500 truncate">
-                          <History className="w-3 h-3 inline mr-1" />{h.sentBy} → {h.recipients.join(', ')}
+                          <History className="w-3 h-3 inline mr-1" />{h.sentBy} → {h.recipients.join(', ')}{h.cc?.length ? ` · cc ${h.cc.join(', ')}` : ''}
                         </p>
                         {h.error && <p className="text-[11px] text-rose-600">{h.error}</p>}
                       </div>
