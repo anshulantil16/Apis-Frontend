@@ -249,10 +249,6 @@ export function FssaiReminderPage() {
             )}
             <p className="text-[11px] text-slate-400 mt-1">Each person gets their own mail — "Dear &lt;name&gt;". Up to {st.maxRecipients}.</p>
 
-            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mt-4 mb-1">Signed by</label>
-            <input value={signedBy} onChange={e => setSignedBy(e.target.value)} placeholder="Your name"
-              className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-[13px] focus:outline-none focus:ring-2 focus:ring-amber-200" />
-
             <label className="mt-4 flex items-start gap-2.5 cursor-pointer select-none">
               <input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)}
                 className="mt-0.5 w-4 h-4 accent-amber-600" />
