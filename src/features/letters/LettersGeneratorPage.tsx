@@ -2,11 +2,12 @@ import { useState, useEffect } from 'react';
 import { apiFetch } from '../portal/session';
 import {
   FileText, FileWarning, ArrowLeft, ArrowRight, BarChart3,
-  Mail, CheckCircle2, Layers, IndianRupee, PartyPopper,
+  Mail, CheckCircle2, Layers, IndianRupee, PartyPopper, ShieldAlert,
 } from 'lucide-react';
 import { OfferLetterSimplePage } from './OfferLetterSimplePage';
 import { WarningLetterPage } from './WarningLetterPage';
 import { WelcomeAboardPage } from './WelcomeAboardPage';
+import { FssaiReminderPage } from './FssaiReminderPage';
 import { ArrearsPage } from '../arrears';
 import { TOOL_STYLES } from '../../Components/toolStyles';
 
@@ -19,7 +20,7 @@ import { apiBase } from '../../apiBase';
 const _API_BASE = apiBase();
 const PMS_API = `${_API_BASE}/api/pms`;
 
-type LetterKind = 'appraisal' | 'warning' | 'arrears' | 'welcome';
+type LetterKind = 'appraisal' | 'warning' | 'arrears' | 'welcome' | 'fssai';
 
 /* Add a new letter type by appending one entry here plus its page component —
    the hub cards, routing and stat lookups all key off this list. */
@@ -95,6 +96,20 @@ const LETTERS: {
     glow: 'rgba(16,185,129,.35)',
     statsPath: 'welcome',
   },
+  {
+    id: 'fssai',
+    title: 'FSSAI License Reminder',
+    tag: 'Customers',
+    blurb: 'Upload the customer sheet and mail who has an expired or expiring FSSAI license — daily, automatically.',
+    bullets: ['Expired', 'Expiring in 2 days', 'Daily auto-mail'],
+    icon: ShieldAlert,
+    bar: 'from-rose-500 to-orange-500',
+    hover: 'hover:border-rose-300 hover:shadow-rose-500/10',
+    iconWrap: 'bg-rose-50 text-rose-600 ring-rose-100',
+    tagCls: 'bg-rose-50 text-rose-600 ring-rose-100',
+    glow: 'rgba(244,63,94,.35)',
+    statsPath: 'fssai',
+  },
 ];
 
 type Stats = Record<string, { total: number; sent: number }>;
@@ -161,7 +176,8 @@ export function LettersGeneratorPage({ onNavigateToApprovals }: Props) {
         {active.id === 'appraisal' ? <OfferLetterSimplePage />
           : active.id === 'arrears' ? <ArrearsPage />
             : active.id === 'welcome' ? <WelcomeAboardPage />
-              : <WarningLetterPage />}
+              : active.id === 'fssai' ? <FssaiReminderPage />
+                : <WarningLetterPage />}
       </div>
     );
   }

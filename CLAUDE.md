@@ -525,3 +525,63 @@ that vanishes the moment you glance at it is worse than no greeting.
 
 The bell in `IntranetShell` now has a real backend behind it. The comment
 saying otherwise is gone; wishes and unread messages both feed it.
+
+## Plant Manpower (`src/features/manpower/`)
+
+The plants' daily manpower register, uploaded as a sheet (.xlsx or .csv).
+Granted separately (`AppKey.MANPOWER`), in the sidebar's Resources section
+beside Attendance.
+
+**Nothing on this page derives a figure the server already answered.** Every
+number comes from `GET /api/manpower/dashboard/`, which computes it over the
+rows in scope — the cards, the charts and the tables therefore cannot
+disagree. The `rows/` endpoint is for the table alone and is capped at
+3,000; the figures above it are over every row in scope, never over that
+slice. Read the backend CLAUDE.md before changing anything about the two
+totalling rules — the page explains them on screen and that wording is the
+product.
+
+- **The hours and the head-count are two charts, not two axes.** They are
+  different units; one plot would invent a relationship that is not in the
+  data.
+- The four hues are the ones already validated for the attendance
+  dashboards — teal, amber, rose, violet. Do not re-pick them by eye.
+- **"Needs a look" is a toggle, not a filter panel.** It is the question the
+  tile raises, and the register table answers it in place.
+- Every table's horizontal scroller is paired with `overflow-y-hidden`, per
+  the double-scrollbar rule above.
+
+**It is six screens behind one filter rail, not one long scroll.** Overview,
+Departments, People, Shifts, Needs a look, Register, Uploads — each answers
+one question, and the filters apply to all of them at once, so a plant head
+picks their department once and reads every screen scoped to it. The first
+build was a single page of stacked panels and was unreadable by the time a
+real register was in it.
+
+- **Needs a look is a tab, not a toggle.** `onlyFlagged` is derived from
+  which tab is open, so the flagged rows and the full register are one
+  request shape and the two screens can never disagree about a total.
+- The search box is debounced 350ms into `filters.q`; the server matches a
+  name **or** an employee number from that one box, because nobody knows
+  which of the two they have in front of them.
+- **Light ground, like the rest of the intranet.** It was built dark once
+  and that was wrong: the page sits inside the shell's light content area,
+  so a dark slab in the middle of it read as a different product. The tiles
+  carry their tone as a left edge and the icon's colour rather than as a
+  fill — six filled cards in a row is a row with no hierarchy in it.
+- **The filter rail offers only what the registers hold.** `data.filters`
+  carries the date `span`, and which day/night and working/off choices
+  exist; the date boxes are clamped to the span, a dropdown with one real
+  choice is not rendered, and the span is printed on the rail. The presets
+  are anchored on the **last day of the register**, not on today — a sheet
+  is uploaded after the period it covers, so "the last 7 days" against
+  today's clock answers nothing the moment it is a month old, and an empty
+  screen is indistinguishable from a plant that filed nothing. Each month
+  preset is labelled with the month it actually is.
+- "Came in on an off day" means marked as an off day **and** with hours on
+  it. An off day taken is `restDays` and is shown beside it, never added in.
+- The Shifts screen prints the shift spellings the parser could not read,
+  with counts. That list is the fix for an unreadable register, so do not
+  hide it behind a "needs a look" tab.
+- The chart hues are the validated 600-level steps as published
+  (`#0d9488`, `#f59e0b`, `#e11d48`, `#7c3aed`). Do not re-pick them by eye.
