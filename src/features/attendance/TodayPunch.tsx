@@ -11,6 +11,7 @@ import { SHIFT_MIN, dur, fetchMyPunch, left, punchTestMode, testPunch, to12 } fr
 
 type State =
   | { kind: 'loading' }
+  | { kind: 'off' }          // not this employee's department: show nothing at all
   | { kind: 'error'; message?: string }
   | { kind: 'ok'; punchIn: Date | null; punchOut: Date | null };
 
@@ -23,7 +24,8 @@ export function TodayPunch() {
     if (mode) return;
     let alive = true;
     fetchMyPunch()
-      .then(p => { if (alive) setSt(!p ? { kind: 'error' }
+      .then(p => { if (alive) setSt(p === 'denied' ? { kind: 'off' }
+        : !p ? { kind: 'error' }
         : !p.punchIn && p.message ? { kind: 'error', message: p.message }
         : { kind: 'ok', punchIn: p.punchIn, punchOut: p.punchOut }); })
       .catch(() => { if (alive) setSt({ kind: 'error' }); });
@@ -34,6 +36,9 @@ export function TodayPunch() {
     const t = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(t);
   }, []);
+
+  // Nothing on screen, not even the heading — see fetchMyPunch's note.
+  if (st.kind === 'off') return null;
 
   const punchIn = st.kind === 'ok' ? st.punchIn : null;
   const punchOut = st.kind === 'ok' ? st.punchOut : null;

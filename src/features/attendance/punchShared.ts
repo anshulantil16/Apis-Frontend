@@ -51,9 +51,18 @@ export function testPunch(mode: PunchTestMode): { punchIn: Date | null; punchOut
     : { punchIn: new Date(LOADED_AT - (SHIFT_MIN * 60 - 15) * 1000), punchOut: null };
 }
 
-/** Today's punch from the server, or null if there is none / it failed. */
-export async function fetchMyPunch(): Promise<{ punchIn: Date | null; punchOut: Date | null; message?: string } | null> {
+/** Today's punch from the server.
+ *
+ *  'denied' means the server will not answer this employee at all — while the
+ *  feature is being piloted it serves only certain departments (the list is on
+ *  the server, deliberately not copied here, so there is one of it). Callers
+ *  must render NOTHING for 'denied': an error box saying "couldn't load your
+ *  punch" would put the feature on screen for exactly the people it is being
+ *  kept from. `null` is the different case of "it broke, try later".
+ */
+export async function fetchMyPunch(): Promise<{ punchIn: Date | null; punchOut: Date | null; message?: string } | 'denied' | null> {
   const r = await apiFetch(`${apiBase()}/api/attendance/my-punch/`);
+  if (r.status === 403) return 'denied';
   if (!r.ok) return null;
   const p: MyPunch = await r.json();
   return { punchIn: todayAt(p.inTime), punchOut: todayAt(p.outTime), message: p.message };

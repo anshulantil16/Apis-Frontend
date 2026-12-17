@@ -585,3 +585,26 @@ real register was in it.
   hide it behind a "needs a look" tab.
 - The chart hues are the validated 600-level steps as published
   (`#0d9488`, `#f59e0b`, `#e11d48`, `#7c3aed`). Do not re-pick them by eye.
+
+## The punch popup is a pilot, and the server decides who sees it
+
+`PunchPopup` (mounted once in `IntranetShell`) and `TodayPunch` (in My Profile)
+both read `/api/attendance/my-punch/` through `fetchMyPunch`. While the feature
+is being piloted the server answers only certain departments — the list lives
+there and is deliberately **not** copied into TypeScript, so there is one of it.
+
+`fetchMyPunch` therefore has three answers, and the middle one is the one that
+bites:
+
+- a punch — render it;
+- **`'denied'`** — the server will not serve this employee. Render **nothing**:
+  no heading, no panel, no message. `TodayPunch` returns `null` and the popup
+  stops polling. The obvious handling — falling into the existing error box —
+  would put "Today's attendance · couldn't load your punch" on screen for
+  exactly the people the feature is being kept from, which is worse than
+  showing them the feature;
+- `null` — it broke. That one *is* the error box, and the 5-minute checks
+  carry on.
+
+Anything new that reads `fetchMyPunch` has to handle `'denied'` separately from
+`null`.

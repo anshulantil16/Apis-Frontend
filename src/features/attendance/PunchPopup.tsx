@@ -104,6 +104,10 @@ export function PunchPopup({ employeeCode }: { employeeCode?: string }) {
     const load = () => fetchMyPunch()
       .then(p => {
         if (!alive || !p) return;
+        // Not this employee's department while the feature is piloted: no
+        // popup, and stop asking — otherwise this 403s every five minutes
+        // for the whole company.
+        if (p === 'denied') { alive = false; window.clearInterval(t); return; }
         if (p.punchIn) { setShowNone(false); setPunchIn(p.punchIn); setPunchOut(p.punchOut); return; }
         // "No punch yet": at most twice per sign-in, once per page load.
         if (!p.message && !noneShown && !wasSeen(noneKey)) {
@@ -111,8 +115,10 @@ export function PunchPopup({ employeeCode }: { employeeCode?: string }) {
         }
       })
       .catch(() => { /* no popup if the attendance system is down */ });
+    // Declared before load() runs so the handler above can stop the polling.
+    let t = 0;
     load();
-    const t = window.setInterval(load, 5 * 60_000);
+    t = window.setInterval(load, 5 * 60_000);
     return () => { alive = false; window.clearInterval(t); };
   }, [employeeCode, test, punchIn === null]);  // eslint-disable-line react-hooks/exhaustive-deps
 
