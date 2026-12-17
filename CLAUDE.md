@@ -608,3 +608,10 @@ bites:
 
 Anything new that reads `fetchMyPunch` has to handle `'denied'` separately from
 `null`.
+
+**The shift window comes from `shiftWindow()` in `punchShared.ts`, never from
+`punchIn + 8h30`.** The shift starts at 09:30 at the earliest; minutes before
+that are extra time, and `extraMs()` (early + after the shift end) is the only
+extra-time figure. The "Extra time" popup needs a completed shift — early
+minutes alone on a short day are not "stayed extra". The backend's
+`my-punch/` returns the same `shiftStart` / `earlyMinutes`.
