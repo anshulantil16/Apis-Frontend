@@ -143,9 +143,12 @@ function MyProfileCard({ onClose }: { onClose: () => void }) {
   ] : [];
 
   return (
-    <div className="ih-fade fixed inset-0 z-[60] flex items-start justify-center p-4 pt-20
-                    bg-slate-900/50 backdrop-blur-sm overflow-y-auto" onClick={onClose}>
-      <div className="ih-pop-in w-full max-w-lg rounded-3xl bg-white shadow-2xl overflow-hidden my-auto"
+    // Static: same size as always, centred on the screen, and nothing
+    // scrolls -- not the card, not the overlay, not the page behind it.
+    <div className="ih-fade fixed inset-0 z-[60] flex items-center justify-center p-2
+                    bg-slate-900/50 backdrop-blur-sm overflow-hidden overscroll-none"
+      onClick={onClose}>
+      <div className="ih-pop-in w-full max-w-lg rounded-3xl bg-white shadow-2xl overflow-hidden"
         onClick={e => e.stopPropagation()}>
 
         {/* The sidebar's own surface, honeycomb and all, so this reads as

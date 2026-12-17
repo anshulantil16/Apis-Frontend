@@ -23,7 +23,11 @@
      ?punchTest=1      the bomb shows a pretend punch-in from 8 h 29 min 45 s
                        ago, and the shift-complete popup shows 15 s later.
      ?punchTest=extra  a pretend day with a punch-out 40 min past the shift.
+     ?punchTest=early  in at 09:00, out at 18:20 -> 30 min early + 20 min late.
      ?punchTest=none   no punch-in recorded yet today.
+
+   The shift starts at 09:30 at the earliest (shiftWindow): a punch-in before
+   that does not start it early, and the minutes before 09:30 are extra time.
 
    4. No punch-in yet (the swipe has not reached the attendance system):
       a small "No punch-in recorded yet" popup, at most TWICE per sign-in
@@ -32,7 +36,7 @@
 import { useEffect, useState } from 'react';
 import { Award, CalendarDays, CheckCircle2, Clock, Hourglass, LogIn, LogOut, Timer, X } from 'lucide-react';
 import { getToken } from '../portal/session';
-import { SHIFT_MIN, dur, fetchMyPunch, left, punchTestMode, testPunch, to12 } from './punchShared';
+import { SHIFT_MIN, dur, extraMs, fetchMyPunch, left, msUntil, punchTestMode, shiftWindow, testPunch, to12 } from './punchShared';
 
 /* "Seen today" flags — per employee, per day, per popup. Never the times. */
 const seenKey = (who: string, what: 'in' | 'done' | 'extra' | 'none') => `punch-seen:${who}:${new Date().toDateString()}:${what}`;
@@ -122,18 +126,20 @@ export function PunchPopup({ employeeCode }: { employeeCode?: string }) {
     return () => { alive = false; window.clearInterval(t); };
   }, [employeeCode, test, punchIn === null]);  // eslint-disable-line react-hooks/exhaustive-deps
 
-  const shiftEnd = punchIn ? new Date(punchIn.getTime() + SHIFT_MIN * 60_000) : null;
+  const win = punchIn ? shiftWindow(punchIn) : null;
+  const shiftEnd = win ? win.end : null;
 
   // 2. Bomb on open (once a day), siren when the shift is up.
   useEffect(() => {
     if (!punchIn || !shiftEnd) return;
     const inKey = seenKey(who, 'in'), doneKey = seenKey(who, 'done'), extraKey = seenKey(who, 'extra');
-    const remaining = shiftEnd.getTime() - Date.now();
+    const remaining = msUntil(shiftEnd);
     const timers: number[] = [];
     // Already punched out: the day is over. Only the "extra time" popup, and
     // only if they stayed past the shift (at least a minute).
     if (punchOut) {
-      if (punchOut.getTime() - shiftEnd.getTime() >= 60_000 && (test || !wasSeen(extraKey))) {
+      // Only for a completed shift: early minutes alone on a short day are not "stayed extra".
+      if (punchOut >= shiftEnd && extraMs(punchIn, punchOut) >= 60_000 && (test || !wasSeen(extraKey))) {
         timers.push(window.setTimeout(() => { if (!test) markSeen(extraKey); setShowExtra(true); }, 0));
       }
       return () => timers.forEach(window.clearTimeout);
@@ -215,7 +221,9 @@ export function PunchPopup({ employeeCode }: { employeeCode?: string }) {
   const closeDone = () => setShowDone(false);
   const closeExtra = () => setShowExtra(false);
 
-  const elapsedPct = Math.min(100, Math.max(0, ((now - punchIn.getTime()) / (SHIFT_MIN * 60_000)) * 100));
+  const elapsedPct = Math.min(100, Math.max(0, ((now - win!.start.getTime()) / (SHIFT_MIN * 60_000)) * 100));
+  const early = win!.earlyMs >= 60_000 ? win!.earlyMs : 0;
+  const extra = punchOut ? extraMs(punchIn, punchOut) : 0;
 
   return (
     <>
@@ -285,8 +293,14 @@ export function PunchPopup({ employeeCode }: { employeeCode?: string }) {
                     ))}
                   </div>
 
+                  {early > 0 && (
+                    <p className="mt-3 rounded-lg bg-emerald-50 ring-1 ring-emerald-100 px-3 py-2 text-[12px] font-semibold text-emerald-700">
+                      You came in {dur(early)} before 9:30 AM. That counts as extra time; your 8 h 30 min shift runs from 9:30 AM.
+                    </p>
+                  )}
+
                   <div className="mt-5 flex items-center justify-between gap-3">
-                    <p className="text-[11px] text-slate-400 flex items-center gap-1"><Clock className="w-3 h-3" /> Standard shift: 8 h 30 min</p>
+                    <p className="text-[11px] text-slate-400 flex items-center gap-1"><Clock className="w-3 h-3" /> Shift: 8 h 30 min from 9:30 AM</p>
                     <button onClick={closeIn} className="rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold px-5 py-2">Got it</button>
                   </div>
                 </div>
@@ -369,7 +383,7 @@ export function PunchPopup({ employeeCode }: { employeeCode?: string }) {
                 </div>
                 <div className="min-w-0">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">You stayed extra today</p>
-                  <p className="text-3xl font-bold text-emerald-700 tabular-nums">+{dur(punchOut.getTime() - shiftEnd.getTime())}</p>
+                  <p className="text-3xl font-bold text-emerald-700 tabular-nums">+{dur(extra)}</p>
                   <p className="text-xs text-slate-500">beyond your 8 h 30 min shift. Thank you for the extra effort.</p>
                 </div>
               </div>
@@ -379,7 +393,7 @@ export function PunchPopup({ employeeCode }: { employeeCode?: string }) {
                   { icon: LogIn, label: 'Punched in', value: to12(punchIn) },
                   { icon: LogOut, label: 'Punched out', value: to12(punchOut) },
                   { icon: Clock, label: 'Total worked', value: dur(punchOut.getTime() - punchIn.getTime()) },
-                  { icon: Hourglass, label: 'Extra time', value: `+${dur(punchOut.getTime() - shiftEnd.getTime())}`, hi: true },
+                  { icon: Hourglass, label: 'Extra time', value: `+${dur(extra)}`, hi: true },
                 ].map(c => (
                   <div key={c.label} className={`px-4 py-3 ${c.hi ? 'bg-emerald-50' : 'bg-slate-50'}`}>
                     <p className={`flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider ${c.hi ? 'text-emerald-700' : 'text-slate-500'}`}><c.icon className="w-3 h-3" /> {c.label}</p>
@@ -389,7 +403,10 @@ export function PunchPopup({ employeeCode }: { employeeCode?: string }) {
               </div>
 
               <div className="mt-5 flex items-center justify-between gap-3">
-                <p className="text-[11px] text-slate-400">Shift ended at {to12(shiftEnd)} · extra time counts after 8 h 30 min.</p>
+                <p className="text-[11px] text-slate-400">
+                  Shift {to12(win!.start)}–{to12(shiftEnd)}{early > 0 ? ` · ${dur(early)} before 9:30 AM` : ''}
+                  {punchOut.getTime() - shiftEnd.getTime() >= 60_000 ? ` · ${dur(punchOut.getTime() - shiftEnd.getTime())} after the shift` : ''}.
+                </p>
                 <button onClick={closeExtra} className="shrink-0 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-5 py-2">Okay</button>
               </div>
             </div>

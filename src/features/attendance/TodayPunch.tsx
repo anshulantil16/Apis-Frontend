@@ -7,7 +7,7 @@
    pretend data. The time left ticks live while the profile is open. */
 import { useEffect, useState } from 'react';
 import { Clock, Hourglass, LogIn, LogOut, Timer } from 'lucide-react';
-import { SHIFT_MIN, dur, fetchMyPunch, left, punchTestMode, testPunch, to12 } from './punchShared';
+import { SHIFT_MIN, dur, extraMs, fetchMyPunch, left, punchTestMode, shiftWindow, testPunch, to12 } from './punchShared';
 
 type State =
   | { kind: 'loading' }
@@ -42,7 +42,11 @@ export function TodayPunch() {
 
   const punchIn = st.kind === 'ok' ? st.punchIn : null;
   const punchOut = st.kind === 'ok' ? st.punchOut : null;
-  const shiftEnd = punchIn ? new Date(punchIn.getTime() + SHIFT_MIN * 60_000) : null;
+  // The shift runs 8 h 30 min from 09:30 (or from a later punch-in); minutes
+  // before 09:30 are extra time.
+  const win = punchIn ? shiftWindow(punchIn) : null;
+  const shiftEnd = win ? win.end : null;
+  const early = win && win.earlyMs >= 60_000 ? win.earlyMs : 0;
 
   // Time left, and a small note under it.
   let leftValue = '—', leftNote = '', leftTone = 'text-slate-700';
@@ -50,7 +54,8 @@ export function TodayPunch() {
     const end = punchOut ?? new Date(now);
     const extra = end.getTime() - shiftEnd.getTime();
     if (punchOut) {
-      if (extra >= 60_000) { leftValue = 'Completed'; leftNote = `+${dur(extra)} extra`; leftTone = 'text-emerald-700'; }
+      const total = extraMs(punchIn, punchOut);
+      if (extra >= 0 && total >= 60_000) { leftValue = 'Completed'; leftNote = `+${dur(total)} extra`; leftTone = 'text-emerald-700'; }
       else if (extra >= 0) { leftValue = 'Completed'; leftTone = 'text-emerald-700'; }
       else { leftValue = `${dur(-extra)} short`; leftNote = 'Punched out early'; leftTone = 'text-rose-600'; }
     } else if (extra < 0) {
@@ -62,10 +67,11 @@ export function TodayPunch() {
       leftNote = 'Remember to punch out';
     }
   }
-  const pct = punchIn ? Math.min(100, Math.max(0, (((punchOut?.getTime() ?? now) - punchIn.getTime()) / (SHIFT_MIN * 60_000)) * 100)) : 0;
+  const pct = win ? Math.min(100, Math.max(0, (((punchOut?.getTime() ?? now) - win.start.getTime()) / (SHIFT_MIN * 60_000)) * 100)) : 0;
 
   const fields: { icon: typeof Clock; label: string; value: string; note?: string; tone?: string }[] = [
-    { icon: LogIn, label: 'Punch in', value: punchIn ? to12(punchIn) : 'Not yet', note: punchIn ? '' : 'Not in HRMS yet' },
+    { icon: LogIn, label: 'Punch in', value: punchIn ? to12(punchIn) : 'Not yet',
+      note: !punchIn ? 'Not in HRMS yet' : early ? `+${dur(early)} early (extra)` : '', tone: early ? 'text-emerald-700' : undefined },
     { icon: LogOut, label: 'Punch out time', value: punchOut ? to12(punchOut) : '—', note: punchOut && punchIn ? `Worked ${dur(punchOut.getTime() - punchIn.getTime())}` : '' },
     { icon: leftNote.includes('extra') ? Hourglass : Timer, label: 'Time left', value: leftValue, note: leftNote, tone: leftTone },
   ];
@@ -76,7 +82,7 @@ export function TodayPunch() {
         <p className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-300">
           Today's attendance{mode && <span className="ml-2 text-amber-500">· TEST</span>}
         </p>
-        <p className="text-[10px] font-semibold text-slate-400 flex items-center gap-1"><Clock className="w-3 h-3" /> 8 h 30 min shift</p>
+        <p className="text-[10px] font-semibold text-slate-400 flex items-center gap-1"><Clock className="w-3 h-3" /> 8 h 30 min shift from 9:30 AM</p>
       </div>
 
       {st.kind === 'loading' && (
