@@ -34,7 +34,7 @@ interface State {
   preview: { subject: string; text: string; html: string; from: string; to: string; toName: string; cc: string[]; attachment: string };
   devOnly: boolean;
   lastAuto: SendLog | null;
-  uploaded?: { rows: number; skipped: number; problems: string[]; blank: number };
+  uploaded?: { rows: number; skipped: number; problems: string[]; blank: number; hidden?: number };
 }
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -95,7 +95,9 @@ export function PoReminderPage() {
       adopt(d);
       setTab(d.dueSoon.length || !d.overdue.length ? 'due' : 'overdue');
       const blank = d.uploaded?.blank ?? 0;
+      const hidden = d.uploaded?.hidden ?? 0;
       setNote(`Loaded ${d.uploaded?.rows ?? 0} PO lines from ${f.name}.`
+        + (hidden ? ` ${hidden} rows hidden by your Excel filter were left out.` : '')
         + (blank ? ` ${blank} have no expected receipt date and are not checked.` : ''));
     });
     if (fileRef.current) fileRef.current.value = '';
@@ -235,6 +237,11 @@ export function PoReminderPage() {
               <p className="text-[11px] text-slate-500 mt-2.5">
                 Current list: <b className="text-slate-700">{st.config.fileName}</b> · {st.config.rowCount} lines ·
                 {' '}{st.config.uploadedBy}, {st.config.uploadedAt}
+              </p>
+            )}
+            {!!st.uploaded?.hidden && (
+              <p className="mt-2 text-[11px] text-slate-500">
+                {st.uploaded.hidden} row(s) hidden in the sheet (Excel filter) — left out.
               </p>
             )}
             {!!st.uploaded?.blank && (
