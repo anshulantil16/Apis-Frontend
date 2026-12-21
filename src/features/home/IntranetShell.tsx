@@ -25,6 +25,8 @@ import {
   QUICK_ACCESS, NAV_GROUPS, COMING_SOON, SOCIAL_LINKS, IH_STYLES, dailyQuote, type QuickAccessId,
 } from './IntranetHomeShared';
 import { AskApisButton } from '../assistant/AskApisButton';
+import { PunchPopup } from '../attendance/PunchPopup';
+import { TodayPunch } from '../attendance/TodayPunch';
 /* Straight from the two modules, not the folder's index: that also
    exports ChatPage, and importing it here would pull the whole
    screen into the shell bundle and undo its lazy load. */
@@ -141,9 +143,12 @@ function MyProfileCard({ onClose }: { onClose: () => void }) {
   ] : [];
 
   return (
-    <div className="ih-fade fixed inset-0 z-[60] flex items-start justify-center p-4 pt-20
-                    bg-slate-900/50 backdrop-blur-sm overflow-y-auto" onClick={onClose}>
-      <div className="ih-pop-in w-full max-w-lg rounded-3xl bg-white shadow-2xl overflow-hidden my-auto"
+    // Static: same size as always, centred on the screen, and nothing
+    // scrolls -- not the card, not the overlay, not the page behind it.
+    <div className="ih-fade fixed inset-0 z-[60] flex items-center justify-center p-2
+                    bg-slate-900/50 backdrop-blur-sm overflow-hidden overscroll-none"
+      onClick={onClose}>
+      <div className="ih-pop-in w-full max-w-lg rounded-3xl bg-white shadow-2xl overflow-hidden"
         onClick={e => e.stopPropagation()}>
 
         {/* The sidebar's own surface, honeycomb and all, so this reads as
@@ -217,6 +222,10 @@ function MyProfileCard({ onClose }: { onClose: () => void }) {
               ))}
             </div>
           )}
+
+          {/* Today's punch in / punch out / time left — the popup shows once
+              per sign-in, after that this is where you check it. */}
+          {p && <TodayPunch />}
 
           {p && groups.map(g => (
             <div key={g.title} className="mb-5 last:mb-0">
@@ -1059,6 +1068,8 @@ export function IntranetShell({ active, onNavigate, children, subNav, title, sub
 
       <ChatToasts toasts={chat.toasts} onDismiss={chat.dismiss}
         onOpen={id => { chat.dismiss(id); go('chat' as ShellView); }} />
+
+      <PunchPopup employeeCode={user?.employee_code} />
 
       <AskApisButton onNavigate={onNavigate} canOpen={canOpen} userName={userName} employeeCode={user?.employee_code} userEmail={user?.email} />
 

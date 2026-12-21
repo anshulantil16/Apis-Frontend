@@ -2,12 +2,13 @@ import { useState, useEffect } from 'react';
 import { apiFetch } from '../portal/session';
 import {
   FileText, FileWarning, ArrowLeft, ArrowRight, BarChart3,
-  Mail, CheckCircle2, Layers, IndianRupee, PartyPopper, ShieldAlert,
+  Mail, CheckCircle2, Layers, IndianRupee, PartyPopper, ShieldAlert, PackageCheck,
 } from 'lucide-react';
 import { OfferLetterSimplePage } from './OfferLetterSimplePage';
 import { WarningLetterPage } from './WarningLetterPage';
 import { WelcomeAboardPage } from './WelcomeAboardPage';
 import { FssaiReminderPage } from './FssaiReminderPage';
+import { PoReminderPage } from './PoReminderPage';
 import { ArrearsPage } from '../arrears';
 import { TOOL_STYLES } from '../../Components/toolStyles';
 
@@ -20,7 +21,7 @@ import { apiBase } from '../../apiBase';
 const _API_BASE = apiBase();
 const PMS_API = `${_API_BASE}/api/pms`;
 
-type LetterKind = 'appraisal' | 'warning' | 'arrears' | 'welcome' | 'fssai';
+type LetterKind = 'appraisal' | 'warning' | 'arrears' | 'welcome' | 'fssai' | 'po';
 
 /* Add a new letter type by appending one entry here plus its page component —
    the hub cards, routing and stat lookups all key off this list. */
@@ -110,6 +111,20 @@ const LETTERS: {
     glow: 'rgba(244,63,94,.35)',
     statsPath: 'fssai',
   },
+  {
+    id: 'po',
+    title: 'PO Receipt Reminder',
+    tag: 'Purchase',
+    blurb: 'Upload the PO sheet and mail which receipts are overdue or due in the next 7 days — daily, automatically.',
+    bullets: ['Overdue (up to 30 days)', 'Due in next 7 days', 'Daily auto-mail'],
+    icon: PackageCheck,
+    bar: 'from-sky-500 to-indigo-500',
+    hover: 'hover:border-sky-300 hover:shadow-sky-500/10',
+    iconWrap: 'bg-sky-50 text-sky-600 ring-sky-100',
+    tagCls: 'bg-sky-50 text-sky-600 ring-sky-100',
+    glow: 'rgba(14,165,233,.35)',
+    statsPath: 'po',
+  },
 ];
 
 type Stats = Record<string, { total: number; sent: number }>;
@@ -177,6 +192,7 @@ export function LettersGeneratorPage({ onNavigateToApprovals }: Props) {
           : active.id === 'arrears' ? <ArrearsPage />
             : active.id === 'welcome' ? <WelcomeAboardPage />
               : active.id === 'fssai' ? <FssaiReminderPage />
+              : active.id === 'po' ? <PoReminderPage />
                 : <WarningLetterPage />}
       </div>
     );

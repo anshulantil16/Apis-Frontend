@@ -108,6 +108,12 @@ export function FssaiReminderPage() {
     JSON.stringify(cc) !== JSON.stringify(saved.cc ?? []) ||
     JSON.stringify(recips.filter(r => r.name || r.email)) !== JSON.stringify(saved.recipients));
 
+  const addCc = () => {
+    const add = splitEmails(ccDraft).filter(x => !cc.includes(x));
+    setCc(xs => [...xs, ...add].slice(0, st?.maxCc ?? 10));
+    setCcDraft('');
+  };
+
   const save = () => run('save', async () => {
     const d = await call<State>('/settings/', {
       method: 'POST',
@@ -273,18 +279,24 @@ export function FssaiReminderPage() {
                   onKeyDown={e => {
                     if (['Enter', ',', ';', ' ', 'Tab'].includes(e.key) && ccDraft.trim()) {
                       e.preventDefault();
-                      const add = splitEmails(ccDraft).filter(x => !cc.includes(x));
-                      setCc(xs => [...xs, ...add].slice(0, st.maxCc));
-                      setCcDraft('');
+                      addCc();
                     } else if (e.key === 'Backspace' && !ccDraft && cc.length) {
                       setCc(xs => xs.slice(0, -1));
                     }
                   }}
                   className="flex-1 min-w-[140px] text-[13px] py-0.5 focus:outline-none" />
               )}
+              {cc.length < st.maxCc && (
+                <button type="button" onClick={addCc} disabled={!ccDraft.trim()}
+                  className="flex items-center gap-0.5 rounded-md px-2 py-0.5 text-[12px] font-bold text-amber-700
+                             hover:bg-amber-50 disabled:text-slate-300 disabled:hover:bg-transparent">
+                  <Plus className="w-3.5 h-3.5" />Add
+                </button>
+              )}
             </div>
             <p className="text-[11px] text-slate-400 mt-1">
-              Copied on the mail once (not once per person). Press Enter after each address. Not used for "Test to me".
+              Add as many as you need (up to {st.maxCc}): type an address, click Add (or press Enter), then the next.
+              Copied on the mail once, not once per person. Not used for "Test to me".
             </p>
 
             <label className="mt-4 flex items-start gap-2.5 cursor-pointer select-none">
