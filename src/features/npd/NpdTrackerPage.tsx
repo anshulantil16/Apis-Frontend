@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import {
   PHASES, addNpdBrief, addNpdProduct, addNpdStageNote, daysSince, fmtDate, latestUpdate, stageDates, listNpd,
-  searchNpdPeople, setNpdOwner, setNpdRemoved, setNpdHalt, setNpdAccess, removeNpdAccess, searchNpdEmployees, type NpdEmployee, addNpdManager, removeNpdManager, type NpdPerson, type NpdProject, type NpdAccessRow, type NpdUpdate as NpdUpdateRow,
+  searchNpdPeople, setNpdOwner, setNpdRemoved, setNpdHalt, setNpdAccess, removeNpdAccess, resetNpd, searchNpdEmployees, type NpdEmployee, addNpdManager, removeNpdManager, type NpdPerson, type NpdProject, type NpdAccessRow, type NpdUpdate as NpdUpdateRow,
 } from './npdData';
 import { downloadNpdExcel } from './npdExcel';
 
@@ -896,6 +896,46 @@ function CardMenu({ items, busy }: { items: (MenuItem | false | null | undefined
   );
 }
 
+/** NPD HOD only: wipe the tracker. Asks for the word RESET first. */
+function ResetModal({ count, onDone, onClose }: { count: number; onDone: () => void; onClose: () => void }) {
+  const [word, setWord] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true); setErr('');
+    try { await resetNpd(); onDone(); onClose(); }
+    catch (e) { setErr(e instanceof Error ? e.message : 'Could not reset.'); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Modal title="Reset NPD Master Tracker" subtitle="This cannot be undone" onClose={onClose}>
+      <div className="p-6 space-y-4">
+        <div className="flex items-start gap-2.5 rounded-xl bg-rose-50 border border-rose-200 p-3 text-[12.5px] text-rose-800">
+          <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+          <span>
+            This removes <b>all {count} product{count === 1 ? '' : 's'}</b> and everything on them -- updates, stage
+            details, brief details and rights -- for everyone. The NPD HOD list is kept. Download the Excel first if you
+            may need the data.
+          </span>
+        </div>
+        <label className="block">
+          <span className={labelCls}>Type RESET to confirm</span>
+          <input value={word} onChange={e => setWord(e.target.value)} autoFocus placeholder="RESET" className={inputCls} />
+        </label>
+        <ErrorLine text={err} />
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onClose}
+            className="rounded-xl px-4 py-2 text-[12.5px] font-black bg-white border border-slate-200 text-slate-600 hover:bg-slate-50">Cancel</button>
+          <button type="button" onClick={go} disabled={busy || word.trim().toUpperCase() !== 'RESET'}
+            className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-[12.5px] font-black text-white bg-rose-600 hover:bg-rose-700 shadow disabled:opacity-50">
+            {busy && <Loader className="w-3.5 h-3.5 animate-spin" />} Reset everything
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 function OwnerModal({ p, onSaved, onClose }: { p: NpdProject; onSaved: (p: NpdProject) => void; onClose: () => void }) {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -1105,6 +1145,8 @@ export function NpdTrackerPage() {
   const [canSetManagers, setCanSetManagers] = useState(false);
   const [managers, setManagers] = useState<NpdPerson[]>([]);
   const [hodOpen, setHodOpen] = useState(false);
+  const [canReset, setCanReset] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
   // The Add-product form's dropdowns, owned by the server (npd/models.py).
   const [choices, setChoices] = useState<{ brands: string[]; categories: string[] }>({ brands: [], categories: [] });
   const [stageFilter, setStageFilter] = useState<number | null>(null);
@@ -1139,7 +1181,7 @@ export function NpdTrackerPage() {
   useEffect(() => {
     let alive = true;
     listNpd()
-      .then(d => { if (alive) { setProducts(d.products); setCanManage(d.canManage); setStageStatuses(d.stageStatuses || []); setChoices({ brands: d.brands || [], categories: d.categories || [] }); setCanSetManagers(!!d.canSetManagers); setManagers(d.managers || []); if (d.packLevelStage != null && d.packLevels) setPack({ stage: d.packLevelStage, levels: d.packLevels }); if (d.proofStage != null && d.proofStatuses) setProof({ stage: d.proofStage, statuses: d.proofStatuses }); } })
+      .then(d => { if (alive) { setProducts(d.products); setCanManage(d.canManage); setStageStatuses(d.stageStatuses || []); setChoices({ brands: d.brands || [], categories: d.categories || [] }); setCanSetManagers(!!d.canSetManagers); setCanReset(!!d.canReset); setManagers(d.managers || []); if (d.packLevelStage != null && d.packLevels) setPack({ stage: d.packLevelStage, levels: d.packLevels }); if (d.proofStage != null && d.proofStatuses) setProof({ stage: d.proofStage, statuses: d.proofStatuses }); } })
       .catch((e: Error) => { if (alive) setError(e.message); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
@@ -1229,6 +1271,14 @@ export function NpdTrackerPage() {
                            text-[12.5px] font-black shadow-sm hover:bg-emerald-50 transition-all disabled:opacity-50">
                 {exporting ? <Loader className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />} Excel
               </button>
+            {canReset && (
+              <button type="button" onClick={() => setResetOpen(true)}
+                title="Remove every product and all their data (NPD HOD only)"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-rose-300 text-rose-600
+                           text-[12.5px] font-black shadow-sm hover:bg-rose-50 transition-all">
+                <RotateCcw className="w-4 h-4" /> Reset
+              </button>
+            )}
             {canSetManagers && (
               <button type="button" onClick={() => setHodOpen(true)}
                 title="Who adds products and gives access, without being a super admin"
@@ -1435,6 +1485,7 @@ export function NpdTrackerPage() {
       {rightsP && <RightsModal p={rightsP} onSaved={replace} onClose={() => setRightsFor(null)} />}
       {haltP && <HaltModal p={haltP} onSaved={p => { replace(p); setActionErr(''); }} onClose={() => setHaltFor(null)} />}
       {hodOpen && <HodModal managers={managers} onSaved={setManagers} onClose={() => setHodOpen(false)} />}
+      {resetOpen && <ResetModal count={products.length} onDone={() => { setProducts([]); setTab('tracker'); setStageFilter(null); }} onClose={() => setResetOpen(false)} />}
       {adding && <AddProductModal brands={choices.brands} categories={choices.categories}
         onSaved={replace} onClose={() => setAdding(false)} />}
     </div>
