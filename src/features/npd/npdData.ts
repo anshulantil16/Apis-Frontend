@@ -131,8 +131,17 @@ export const setNpdHalt = (id: number, halt: '' | 'hold' | 'dropped', reason = '
 export type NpdAccessRow = NpdPerson & { level: 'view' | 'edit'; stages: number[] };
 
 /** NPD HOD: give or change one person's rights on a product. stages only with edit; [] = whole product. */
-export const setNpdAccess = (id: number, userId: number, level: 'view' | 'edit', stages: number[]) =>
-  call<NpdProject>(`/products/${id}/access/`, { method: 'POST', body: JSON.stringify({ userId, level, stages }) });
+export const setNpdAccess = (id: number, who: { userId?: number | null; employeeCode?: string }, level: 'view' | 'edit', stages: number[]) =>
+  call<NpdProject>(`/products/${id}/access/`, { method: 'POST', body: JSON.stringify({ ...who, level, stages }) });
+
+/** One employee from the punch-in API, for the Rights picker. `id` is their
+ *  intranet account (null = none, so they cannot be given rights). */
+export interface NpdEmployee {
+  code: string; name: string; designation: string;
+  id: number | null; canSignIn: boolean; hasAccess: boolean;
+}
+export const searchNpdEmployees = (q: string) =>
+  call<{ source: 'api' | 'directory'; employees: NpdEmployee[] }>(`/employees/?search=${encodeURIComponent(q)}`);
 
 export const removeNpdAccess = (id: number, userId: number) =>
   call<NpdProject>(`/products/${id}/access/?userId=${userId}`, { method: 'DELETE' });
