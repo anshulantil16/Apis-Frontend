@@ -109,7 +109,7 @@ export const listNpd = () =>
     /** The Add-product form's Brand and Category dropdowns (npd/models.py BRANDS, CATEGORIES). */
     brands?: string[]; categories?: string[];
     /** Whether the caller may name NPD HODs (super admin), and who they are. */
-    canSetManagers?: boolean; managers?: NpdPerson[] }>('/products/');
+    canSetManagers?: boolean; canReset?: boolean; managers?: NpdPerson[] }>('/products/');
 
 export const addNpdStageNote = (id: number, stage: number, body: { note: string; status?: string; complete: boolean; packLevel?: string; decision?: string; progress?: boolean }) =>
   call<NpdProject>(`/products/${id}/stages/${stage}/`, { method: 'POST', body: JSON.stringify(body) });
@@ -131,11 +131,24 @@ export const setNpdHalt = (id: number, halt: '' | 'hold' | 'dropped', reason = '
 export type NpdAccessRow = NpdPerson & { level: 'view' | 'edit'; stages: number[] };
 
 /** NPD HOD: give or change one person's rights on a product. stages only with edit; [] = whole product. */
-export const setNpdAccess = (id: number, userId: number, level: 'view' | 'edit', stages: number[]) =>
-  call<NpdProject>(`/products/${id}/access/`, { method: 'POST', body: JSON.stringify({ userId, level, stages }) });
+export const setNpdAccess = (id: number, who: { userId?: number | null; employeeCode?: string }, level: 'view' | 'edit', stages: number[]) =>
+  call<NpdProject>(`/products/${id}/access/`, { method: 'POST', body: JSON.stringify({ ...who, level, stages }) });
+
+/** One employee from the punch-in API, for the Rights picker. `id` is their
+ *  intranet account (null = none, so they cannot be given rights). */
+export interface NpdEmployee {
+  code: string; name: string; designation: string;
+  id: number | null; canSignIn: boolean; hasAccess: boolean;
+}
+export const searchNpdEmployees = (q: string) =>
+  call<{ source: 'api' | 'directory'; employees: NpdEmployee[] }>(`/employees/?search=${encodeURIComponent(q)}`);
 
 export const removeNpdAccess = (id: number, userId: number) =>
   call<NpdProject>(`/products/${id}/access/?userId=${userId}`, { method: 'DELETE' });
+
+/** NPD HOD only: remove every product, update and right. Cannot be undone. */
+export const resetNpd = () =>
+  call<{ removed: { products: number; updates: number } }>('/reset/', { method: 'POST', body: JSON.stringify({ confirm: 'RESET' }) });
 
 export const setNpdOwner = (id: number, ownerId: number | null) =>
   call<NpdProject>(`/products/${id}/`, { method: 'PATCH', body: JSON.stringify({ ownerId }) });

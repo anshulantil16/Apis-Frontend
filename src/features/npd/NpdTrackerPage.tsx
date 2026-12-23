@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import {
   PHASES, addNpdBrief, addNpdProduct, addNpdStageNote, daysSince, fmtDate, latestUpdate, stageDates, listNpd,
-  searchNpdPeople, setNpdOwner, setNpdRemoved, setNpdHalt, setNpdAccess, removeNpdAccess, addNpdManager, removeNpdManager, type NpdPerson, type NpdProject, type NpdAccessRow, type NpdUpdate as NpdUpdateRow,
+  searchNpdPeople, setNpdOwner, setNpdRemoved, setNpdHalt, setNpdAccess, removeNpdAccess, resetNpd, searchNpdEmployees, type NpdEmployee, addNpdManager, removeNpdManager, type NpdPerson, type NpdProject, type NpdAccessRow, type NpdUpdate as NpdUpdateRow,
 } from './npdData';
 import { downloadNpdExcel } from './npdExcel';
 
@@ -705,8 +705,65 @@ function HaltModal({ p, onSaved, onClose }: { p: NpdProject; onSaved: (p: NpdPro
 /** NPD HOD: who may see this product, and who may edit it -- the whole
     product or only chosen stages. Without rights a person does not see the
     product at all (the assigned person always does). */
+/** Search every employee (from the punch-in API). People with no intranet
+ *  account are listed but cannot be picked -- they could not sign in. */
+function EmployeeSearch({ onPick }: { onPick: (e: NpdEmployee) => void }) {
+  const [q, setQ] = useState('');
+  const [found, setFound] = useState<NpdEmployee[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const seq = useRef(0);
+  const search = (term: string) => {
+    setQ(term);
+    const mine = ++seq.current;
+    if (term.trim().length < 2) { setFound([]); setErr(''); return; }
+    setBusy(true);
+    setTimeout(() => {
+      if (mine !== seq.current) return;
+      searchNpdEmployees(term.trim())
+        .then(r => { if (mine === seq.current) { setFound(r.employees); setErr(''); } })
+        .catch(e => { if (mine === seq.current) setErr(e instanceof Error ? e.message : 'Search failed.'); })
+        .finally(() => { if (mine === seq.current) setBusy(false); });
+    }, 300);
+  };
+  return (
+    <div>
+      <div className="relative">
+        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+        <input value={q} onChange={e => search(e.target.value)} placeholder="Search any employee by name, code or designation"
+          className={`${inputCls} pl-9`} />
+        {busy && <Loader className="w-4 h-4 animate-spin text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />}
+      </div>
+      <ErrorLine text={err} />
+      {found.length > 0 && (
+        <ul className="mt-2 max-h-56 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100 bg-white">
+          {found.map(e => {
+            const ok = !!e.id && e.canSignIn;
+            return (
+              <li key={e.code}>
+                <button type="button" disabled={!ok} onClick={() => onPick(e)}
+                  title={ok ? undefined : 'Has no intranet account with an email, so cannot sign in'}
+                  className="w-full text-left px-3 py-2 hover:bg-amber-50 disabled:opacity-50 disabled:hover:bg-transparent disabled:cursor-not-allowed">
+                  <span className="block text-[12.5px] font-black text-slate-800">{e.name} <span className="font-bold text-slate-400">· {e.code}</span></span>
+                  <span className="block text-[11px] text-slate-500">
+                    {e.designation || '—'}
+                    {!ok ? ' · not on the intranet' : !e.hasAccess ? ' · will be given NPD Tracker' : ''}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {q.trim().length >= 2 && !busy && !err && found.length === 0 && (
+        <p className="mt-1.5 text-[11px] text-slate-400">Nobody matches.</p>
+      )}
+    </div>
+  );
+}
+
 function RightsModal({ p, onSaved, onClose }: { p: NpdProject; onSaved: (p: NpdProject) => void; onClose: () => void }) {
-  const [who, setWho] = useState<NpdPerson | null>(null);
+  const [who, setWho] = useState<{ id: number | null; name: string; code?: string } | null>(null);
   const [level, setLevel] = useState<'view' | 'edit' | 'stages'>('view');
   const [stages, setStages] = useState<number[]>([]);
   const [err, setErr] = useState('');
@@ -717,15 +774,15 @@ function RightsModal({ p, onSaved, onClose }: { p: NpdProject; onSaved: (p: NpdP
     catch (e) { setErr(e instanceof Error ? e.message : 'Could not save.'); }
     finally { setBusy(false); }
   };
-  const pick = (a: NpdPerson & { level?: 'view' | 'edit'; stages?: number[] }) => {
-    setWho(a);
+  const pick = (a: { id: number | null; name: string; code?: string; level?: 'view' | 'edit'; stages?: number[] }) => {
+    setWho({ id: a.id, name: a.name, code: a.code });
     setLevel(a.level === 'edit' ? (a.stages?.length ? 'stages' : 'edit') : 'view');
     setStages(a.stages ?? []);
   };
   const save = () => {
     if (!who) return;
     if (level === 'stages' && stages.length === 0) { setErr('Tick at least one stage.'); return; }
-    run(() => setNpdAccess(p.id, who.id, level === 'view' ? 'view' : 'edit', level === 'stages' ? stages : []),
+    run(() => setNpdAccess(p.id, who.code ? { employeeCode: who.code } : { userId: who.id }, level === 'view' ? 'view' : 'edit', level === 'stages' ? stages : []),
         () => { setWho(null); setLevel('view'); setStages([]); });
   };
   const describe = (a: NpdAccessRow) => a.level === 'view' ? 'View only'
@@ -763,7 +820,7 @@ function RightsModal({ p, onSaved, onClose }: { p: NpdProject; onSaved: (p: NpdP
               <span className="text-[12.5px] font-black text-slate-800">{who.name}</span>
               <button type="button" onClick={() => setWho(null)} className="text-[11.5px] font-bold text-amber-700 hover:underline">Change</button>
             </div>
-          ) : <PersonSearch onlyGranted autoFocus={false} onPick={f => pick(f)} />}
+          ) : <EmployeeSearch onPick={e => pick(e)} />}
           <div className="grid grid-cols-3 gap-2">
             {([['view', 'View only'], ['edit', 'Edit whole product'], ['stages', 'Edit chosen stages']] as const).map(([k, t]) => (
               <button key={k} type="button" onClick={() => setLevel(k)}
@@ -836,6 +893,46 @@ function CardMenu({ items, busy }: { items: (MenuItem | false | null | undefined
         </div>
       )}
     </div>
+  );
+}
+
+/** NPD HOD only: wipe the tracker. Asks for the word RESET first. */
+function ResetModal({ count, onDone, onClose }: { count: number; onDone: () => void; onClose: () => void }) {
+  const [word, setWord] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true); setErr('');
+    try { await resetNpd(); onDone(); onClose(); }
+    catch (e) { setErr(e instanceof Error ? e.message : 'Could not reset.'); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Modal title="Reset NPD Master Tracker" subtitle="This cannot be undone" onClose={onClose}>
+      <div className="p-6 space-y-4">
+        <div className="flex items-start gap-2.5 rounded-xl bg-rose-50 border border-rose-200 p-3 text-[12.5px] text-rose-800">
+          <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+          <span>
+            This removes <b>all {count} product{count === 1 ? '' : 's'}</b> and everything on them -- updates, stage
+            details, brief details and rights -- for everyone. The NPD HOD list is kept. Download the Excel first if you
+            may need the data.
+          </span>
+        </div>
+        <label className="block">
+          <span className={labelCls}>Type RESET to confirm</span>
+          <input value={word} onChange={e => setWord(e.target.value)} autoFocus placeholder="RESET" className={inputCls} />
+        </label>
+        <ErrorLine text={err} />
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onClose}
+            className="rounded-xl px-4 py-2 text-[12.5px] font-black bg-white border border-slate-200 text-slate-600 hover:bg-slate-50">Cancel</button>
+          <button type="button" onClick={go} disabled={busy || word.trim().toUpperCase() !== 'RESET'}
+            className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-[12.5px] font-black text-white bg-rose-600 hover:bg-rose-700 shadow disabled:opacity-50">
+            {busy && <Loader className="w-3.5 h-3.5 animate-spin" />} Reset everything
+          </button>
+        </div>
+      </div>
+    </Modal>
   );
 }
 
@@ -1048,6 +1145,8 @@ export function NpdTrackerPage() {
   const [canSetManagers, setCanSetManagers] = useState(false);
   const [managers, setManagers] = useState<NpdPerson[]>([]);
   const [hodOpen, setHodOpen] = useState(false);
+  const [canReset, setCanReset] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
   // The Add-product form's dropdowns, owned by the server (npd/models.py).
   const [choices, setChoices] = useState<{ brands: string[]; categories: string[] }>({ brands: [], categories: [] });
   const [stageFilter, setStageFilter] = useState<number | null>(null);
@@ -1082,7 +1181,7 @@ export function NpdTrackerPage() {
   useEffect(() => {
     let alive = true;
     listNpd()
-      .then(d => { if (alive) { setProducts(d.products); setCanManage(d.canManage); setStageStatuses(d.stageStatuses || []); setChoices({ brands: d.brands || [], categories: d.categories || [] }); setCanSetManagers(!!d.canSetManagers); setManagers(d.managers || []); if (d.packLevelStage != null && d.packLevels) setPack({ stage: d.packLevelStage, levels: d.packLevels }); if (d.proofStage != null && d.proofStatuses) setProof({ stage: d.proofStage, statuses: d.proofStatuses }); } })
+      .then(d => { if (alive) { setProducts(d.products); setCanManage(d.canManage); setStageStatuses(d.stageStatuses || []); setChoices({ brands: d.brands || [], categories: d.categories || [] }); setCanSetManagers(!!d.canSetManagers); setCanReset(!!d.canReset); setManagers(d.managers || []); if (d.packLevelStage != null && d.packLevels) setPack({ stage: d.packLevelStage, levels: d.packLevels }); if (d.proofStage != null && d.proofStatuses) setProof({ stage: d.proofStage, statuses: d.proofStatuses }); } })
       .catch((e: Error) => { if (alive) setError(e.message); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
@@ -1172,6 +1271,14 @@ export function NpdTrackerPage() {
                            text-[12.5px] font-black shadow-sm hover:bg-emerald-50 transition-all disabled:opacity-50">
                 {exporting ? <Loader className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />} Excel
               </button>
+            {canReset && (
+              <button type="button" onClick={() => setResetOpen(true)}
+                title="Remove every product and all their data (NPD HOD only)"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-rose-300 text-rose-600
+                           text-[12.5px] font-black shadow-sm hover:bg-rose-50 transition-all">
+                <RotateCcw className="w-4 h-4" /> Reset
+              </button>
+            )}
             {canSetManagers && (
               <button type="button" onClick={() => setHodOpen(true)}
                 title="Who adds products and gives access, without being a super admin"
@@ -1378,6 +1485,7 @@ export function NpdTrackerPage() {
       {rightsP && <RightsModal p={rightsP} onSaved={replace} onClose={() => setRightsFor(null)} />}
       {haltP && <HaltModal p={haltP} onSaved={p => { replace(p); setActionErr(''); }} onClose={() => setHaltFor(null)} />}
       {hodOpen && <HodModal managers={managers} onSaved={setManagers} onClose={() => setHodOpen(false)} />}
+      {resetOpen && <ResetModal count={products.length} onDone={() => { setProducts([]); setTab('tracker'); setStageFilter(null); }} onClose={() => setResetOpen(false)} />}
       {adding && <AddProductModal brands={choices.brands} categories={choices.categories}
         onSaved={replace} onClose={() => setAdding(false)} />}
     </div>
