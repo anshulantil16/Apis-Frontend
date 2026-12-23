@@ -15,10 +15,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertCircle, ArrowDown, ArrowUp, ArrowUpRight, CalendarDays, Check, ChevronDown, Download, FileSpreadsheet, FileText, Megaphone, Newspaper, Package,
-  RefreshCw, Scale, ShieldCheck, TrendingUp, Trophy, Users, X,
+  RefreshCw, Scale, ShieldCheck, Star, TrendingUp, Trophy, Users, X,
 } from 'lucide-react';
 import { apiBase } from '../../apiBase';
 import { apiFetch } from '../portal/session';
+import { HoneyInsights } from './HoneyInsights';
 
 interface Listing {
   brand: string; missing?: boolean; reason?: 'size' | 'unlisted'; source?: string; title?: string; pack_label?: string; pack_grams?: number;
@@ -246,6 +247,15 @@ export function MarketWatch() {
               hint={`Every listing read ${data.is_live ? 'today' : `on ${dayLabel(data.day)}`} — sortable by price, pack and ₹ / 100 g`}>
               <AllPrices data={data} cols={cols} />
             </PopupButton>
+            {/* Test view, honey only: customer ratings, cities and states. */}
+            {data.product === 'honey' && (
+              <div className="md:col-span-2">
+                <PopupButton icon={Star} title="Honey customer insights"
+                  hint="Ratings vs competitors, top cities and sales by state · Aug – Nov 2026">
+                  <HoneyInsights />
+                </PopupButton>
+              </div>
+            )}
           </div>
 
           {/* ── Where it comes from ── */}

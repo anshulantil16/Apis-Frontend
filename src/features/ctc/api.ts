@@ -22,7 +22,7 @@ export interface CtcCandidate {
   /* Set when the CTC entered is below the work location's minimum wage: the
      annual CTC the break-up and PDF use instead. */
   ctcCorrected?: string | null;
-  /* In-hand / take home (Gross Earnings less PF), as on the PDF; null when the
+  /* In-hand / take home (Gross Earnings less PF and employee ESI), as on the PDF; null when the
      row can't be calculated. Older backends leave it off. */
   takeHome?: number | null; takeHomeAnnual?: number | null;
 }
@@ -95,8 +95,11 @@ export interface CtcBreakdown {
   reimbursements: BreakdownLine[]; grossSalary: number; grossSalaryAnnual: number;
   benefits: BreakdownLine[]; benefitsTotal: number; benefitsTotalAnnual: number;
   fixedMonthly: number; fixedAnnual: number;
-  /* In-hand / take home: Gross Earnings less the PF contribution. */
+  /* In-hand / take home: Gross Earnings less the PF contribution, and less
+     employee ESI (0.75% of Gross Salary) where ESI applies. */
   takeHome?: number; takeHomeAnnual?: number;
+  /* Employee ESI per month; 0 above the ESI limit. Older backends leave it off. */
+  employeeEsi?: number;
   otherPayments: BreakdownLine[];
   totalCtcMonthly: number; totalCtcAnnual: number;
   /* Car Lease picked on the template — as per the car lease policy, outside the CTC. */
