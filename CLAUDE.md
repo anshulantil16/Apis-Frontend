@@ -615,3 +615,29 @@ that are extra time, and `extraMs()` (early + after the shift end) is the only
 extra-time figure. The "Extra time" popup needs a completed shift — early
 minutes alone on a short day are not "stayed extra". The backend's
 `my-punch/` returns the same `shiftStart` / `earlyMinutes`.
+
+## Manpower Planning (`src/features/manpowerplan/`)
+
+Sanctioned headcount and the requests to go past it — a different tool from
+Plant Manpower, which is the daily register of hours. Granted separately
+(`AppKey.MANPOWER_PLAN`, view id `manpower-plan`). Three screens behind one
+header: Overview, Requests, Setup.
+
+- **Nothing on this page computes a headcount.** Sanctioned, approved extras,
+  actual and the gap all come from `/overview/`, so a tile, a table row and a
+  total cannot disagree — same rule as the Plant Manpower dashboard.
+- **The two warning panels are the product, not noise.** `headcount.partial`
+  means the punch feed could not be read and the actual column counts only
+  people with an intranet account; `headcount.unmatched` lists the department
+  spellings nobody could be filed under, with counts. Removing either turns a
+  data-source problem into what looks like a department under strength. The
+  fix is in HRMS, and the panel is how anybody learns that.
+- A sub-department whose signed Total is not the sum of its own columns is
+  flagged **"does not add up"** with the note beside it, never corrected.
+- The ladder chips show all four rungs from the moment a request is raised,
+  with the current one ringed: a `skipped` rung (the raiser's own) renders as
+  `—`, not a tick, because they did not approve it.
+- Dates are built with the local `iso()` helper, never `toISOString()` — in
+  IST that returns yesterday for anything before 05:30.
+- Table rows that expand use a keyed `<Fragment>`, not `<>`: a bare fragment
+  cannot carry a key and React then re-renders the wrong row on expand.
