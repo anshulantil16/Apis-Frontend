@@ -1,21 +1,54 @@
 /* Manpower Planning — the shapes the API answers with.
  *
- * Headcount deliberately carries its own health with it (`source`, `partial`,
- * `unmatched`): the actual column is read from the punch feed and a department
- * the feed spells differently is counted nowhere. The page prints that rather
- * than drawing a gap that is really a missing data source. */
+ * Two things in here are load-bearing and easy to undo by accident.
+ *
+ * **Rights come from the server and are never decided here.** `Me.rights` is
+ * the list of what this person may do; the page draws screens from it. The
+ * server checks the same right again on every call, so a tab shown by mistake
+ * is a 403 and not a leak — but the reverse is not true, and nothing in this
+ * file should ever infer a right from a level, a department or a job title.
+ *
+ * **Fields a person may not see are absent, not blank.** A supervisor without
+ * the attendance right gets workforce rows with no `inTime` key at all, which
+ * is why the punch fields are optional below. Do not give them defaults:
+ * `?? ''` turns "you may not see this" into "they did not swipe".
+ *
+ * Headcount carries its own health with it (`source`, `partial`, `unmatched`):
+ * the actual column is read from the punch feed and a department the feed
+ * spells differently is counted nowhere. The page prints that rather than
+ * drawing a gap that is really a missing data source. */
 import { apiFetch } from '../portal/session';
 
 export type Role = 'rm' | 'hod' | 'plant_head' | 'hr';
 export type Decision = 'waiting' | 'approved' | 'rejected' | 'skipped';
 export type ReqStatus = 'pending' | 'approved' | 'rejected' | 'withdrawn';
+export type Level = 'viewer' | 'supervisor' | 'manager' | 'head' | 'hr' | 'admin';
+export type Scope = 'own' | 'listed' | 'plant';
+
+export type Right =
+  | 'view_plan' | 'raise_request' | 'view_people' | 'view_attendance'
+  | 'view_analytics' | 'manage_budget' | 'manage_ladder' | 'manage_access' | 'export';
 
 export interface Person {
   id: number; code: string; name: string; designation: string; department: string;
 }
 
+export interface Me {
+  me: Person; isSuperadmin: boolean;
+  level: Level; levelLabel: string;
+  scope: Scope; scopeLabel: string;
+  plantWide: boolean; departments: number[] | null;
+  rights: Right[];
+  source: 'superadmin' | 'row' | 'default';
+  allRights: { value: Right; label: string }[];
+  scopeDepartments: string[];
+  rungs: { role: Role; roleLabel: string; department: string }[];
+  waitingOnMe: number; myOpen: number;
+  fy: string; today: string;
+}
+
 export interface SubDeptLine {
-  subDept: string; sanctioned: number;
+  id: number; subDept: string; sanctioned: number;
   onRollStaff: number; onRollWorker: number; contractWorker: number;
   contractStaff: number; upcomingStaff: number;
   /* False where the signed Total is not the sum of its own columns — shown,
@@ -26,20 +59,28 @@ export interface SubDeptLine {
 export interface DeptRow {
   id: number; code: string; name: string; inHrms: boolean;
   sanctioned: number; approvedExtra: number; effective: number; actual: number;
-  vacancies: number; pendingRequests: number;
+  vacancies: number; pendingRequests: number; joinedAgainstRequests: number;
+  fillRate: number | null;
+  onRoll: {
+    staff: number; worker: number; contractWorker: number;
+    contractStaff: number; upcomingStaff: number;
+  };
   subDepartments: SubDeptLine[];
 }
 
 export interface Overview {
   fy: string; today: string;
   departments: DeptRow[];
-  totals: { sanctioned: number; approvedExtra: number; actual: number; vacancies: number };
+  totals: {
+    sanctioned: number; approvedExtra: number; actual: number;
+    vacancies: number; pendingRequests: number; departments: number;
+  };
   headcount: {
     source: 'api' | 'directory'; partial: boolean;
     total: number; matched: number; noDepartment: number;
     unmatched: { department: string; people: number }[];
   };
-  myPending: number;
+  myPending: number; scopeIsPlant: boolean;
 }
 
 export interface Step {
@@ -51,19 +92,24 @@ export interface Requisition {
   id: number; number: string;
   department: string; departmentCode: string; departmentId: number; subDept: string;
   kind: string; kindLabel: string; count: number;
+  priority: 'normal' | 'urgent'; shift: string; shiftLabel: string;
+  filled: number; outstanding: number;
   fromDate: string; toDate: string; days: number;
   justification: string;
   raisedBy: string; raisedById: number | null;
   status: ReqStatus; statusLabel: string;
   stage: Role | ''; stageLabel: string;
   createdAt: string; closedAt: string | null; live: boolean;
+  waitingHours: number | null;
   steps: Step[];
-  canAct?: boolean; canWithdraw?: boolean;
+  canAct?: boolean; canWithdraw?: boolean; canFill?: boolean;
 }
 
 export interface RequisitionList {
-  requisitions: Requisition[]; myPending: number;
+  requisitions: Requisition[]; myPending: number; canRaise: boolean;
   kinds: { value: string; label: string }[];
+  shifts: { value: string; label: string }[];
+  priorities: { value: string; label: string }[];
   ladder: { role: Role; label: string }[];
 }
 
@@ -75,12 +121,69 @@ export interface DepartmentRow {
 
 export interface Departments {
   fy: string; departments: DepartmentRow[];
-  plantHead: Person[]; hr: Person[]; canManage: boolean;
+  plantHead: Person[]; hr: Person[];
+  canManageLadder: boolean; canManageBudget: boolean;
 }
 
 export interface RoleRow {
   id: number; role: Role; roleLabel: string;
   departmentId: number | null; department: string; user: Person;
+}
+
+/* The punch fields are optional on purpose — see the header. */
+export interface WorkerRow {
+  code: string; name: string;
+  department: string; departmentId: number | null; departmentCode: string;
+  designation: string; shift: string; category: string;
+  inTime?: string; outTime?: string; shiftEnd?: string;
+  hours?: number | null; present?: boolean | null;
+  late?: boolean; lateAssumed?: boolean;
+}
+
+export interface WorkforceBoard {
+  date: string; source: 'api' | 'directory'; partial: boolean;
+  hasShiftColumn: boolean; canSeeTimes: boolean;
+  people: WorkerRow[]; count: number;
+  summary: {
+    total: number; present: number; absent: number; late: number;
+    onFloor: number; completed: number; averageHours: number | null;
+    arrivals: { time: string; people: number }[];
+    shifts: { shift: string; people: number }[];
+  } | null;
+  unmatched: { department: string; people: number }[];
+}
+
+export interface Analytics {
+  fy: string; today: string;
+  funnel: { status: ReqStatus; label: string; count: number }[];
+  turnaround: { role: Role; label: string; decisions: number; averageHours: number | null }[];
+  endToEndHours: number | null;
+  byMonth: { month: string; raised: number; people: number; approved: number }[];
+  stuck: { number: string; department: string; stage: string; count: number; hours: number | null }[];
+  shortest: { code: string; name: string; gap: number; sanctioned: number; actual: number }[];
+  over: { code: string; name: string; gap: number; sanctioned: number; actual: number }[];
+  peopleAsked: number; peopleApproved: number; peopleJoined: number;
+  headcountPartial: boolean;
+}
+
+export interface AccessRow {
+  id: number; user: Person;
+  level: Level; levelLabel: string;
+  scope: Scope; scopeLabel: string;
+  departments: { id: number; name: string }[];
+  overrides: Partial<Record<Right, boolean>>;
+  note: string; updatedBy: string; updatedAt: string;
+  effectiveRights: Right[]; effectivePlantWide: boolean;
+}
+
+export interface AccessList {
+  canManage: boolean;
+  levels: { value: Level; label: string; rights: Right[] }[];
+  scopes: { value: Scope; label: string }[];
+  allRights: { value: Right; label: string }[];
+  rows: AccessRow[];
+  defaults: { level: Level; scope: Scope; rights: Right[] };
+  me: Pick<Me, 'level' | 'levelLabel' | 'scope' | 'scopeLabel' | 'plantWide' | 'rights' | 'source'>;
 }
 
 const base = '/api/manpowerplan';
@@ -96,14 +199,26 @@ const json = (b: unknown) => ({
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b),
 });
 
+const del = (b: unknown) => ({
+  method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b),
+});
+
+export const getMe = () => apiFetch(`${base}/me/`).then(body<Me>);
+
 export const getOverview = (refresh = false) =>
   apiFetch(`${base}/overview/${refresh ? '?refresh=1' : ''}`).then(body<Overview>);
+
+export const getWorkforce = (q: string) =>
+  apiFetch(`${base}/workforce/${q}`).then(body<WorkforceBoard>);
+
+export const getAnalytics = () => apiFetch(`${base}/analytics/`).then(body<Analytics>);
 
 export const getRequisitions = (q: string) =>
   apiFetch(`${base}/requisitions/${q}`).then(body<RequisitionList>);
 
 export const raiseRequisition = (payload: {
   departmentId: number; subDept: string; kind: string; count: number;
+  shift: string; priority: string;
   fromDate: string; toDate: string; justification: string;
 }) => apiFetch(`${base}/requisitions/`, json(payload)).then(body<Requisition>);
 
@@ -113,20 +228,55 @@ export const actOnRequisition = (id: number, decision: 'approved' | 'rejected', 
 export const withdrawRequisition = (id: number) =>
   apiFetch(`${base}/requisitions/${id}/withdraw/`, { method: 'POST' }).then(body<Requisition>);
 
+export const fillRequisition = (id: number, filled: number) =>
+  apiFetch(`${base}/requisitions/${id}/fill/`, json({ filled })).then(body<Requisition>);
+
 export const getDepartments = () => apiFetch(`${base}/departments/`).then(body<Departments>);
 
+export const saveBudgetLine = (payload: {
+  id: number; reason: string; sanctioned?: number; onRollStaff?: number;
+  onRollWorker?: number; contractWorker?: number; contractStaff?: number;
+  upcomingStaff?: number; note?: string;
+}) => apiFetch(`${base}/budget/`, json(payload))
+  .then(body<{ id: number; changed: Record<string, [number, number]>; addsUp: boolean }>);
+
 export const getRoles = () =>
-  apiFetch(`${base}/roles/`).then(body<{ roles: RoleRow[]; canManage: boolean;
-    roleChoices: { value: Role; label: string }[]; plantWide: Role[] }>);
+  apiFetch(`${base}/roles/`).then(body<{
+    roles: RoleRow[]; canManage: boolean;
+    roleChoices: { value: Role; label: string }[]; plantWide: Role[];
+  }>);
 
 export const addRole = (role: Role, userId: number, departmentId: number | null) =>
   apiFetch(`${base}/roles/`, json({ role, userId, departmentId })).then(body<{ roles: RoleRow[] }>);
 
 export const removeRole = (id: number) =>
-  apiFetch(`${base}/roles/`, {
-    method: 'DELETE', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id }),
-  }).then(body<{ roles: RoleRow[] }>);
+  apiFetch(`${base}/roles/`, del({ id })).then(body<{ roles: RoleRow[] }>);
+
+export const getAccess = () => apiFetch(`${base}/access/`).then(body<AccessList>);
+
+export const saveAccess = (payload: {
+  userId: number; level: Level; scope: Scope;
+  departmentIds?: number[]; overrides?: Partial<Record<Right, boolean>>; note?: string;
+}) => apiFetch(`${base}/access/`, json(payload)).then(body<{ rows: AccessRow[] }>);
+
+export const removeAccess = (id: number) =>
+  apiFetch(`${base}/access/`, del({ id })).then(body<{ rows: AccessRow[] }>);
 
 export const searchPeople = (search: string) =>
   apiFetch(`${base}/people/?search=${encodeURIComponent(search)}`).then(body<Person[]>);
+
+/* The export is a file, so it is fetched and saved rather than linked: a bare
+   <a href> would carry no session header and come back a 401. */
+export async function downloadCsv(what: 'plan' | 'requests') {
+  const r = await apiFetch(`${base}/export/?what=${what}`);
+  if (!r.ok) throw new Error('The export could not be prepared.');
+  const blob = await r.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `manpower-${what}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}

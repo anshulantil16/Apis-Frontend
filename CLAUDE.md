@@ -618,11 +618,45 @@ minutes alone on a short day are not "stayed extra". The backend's
 
 ## Manpower Planning (`src/features/manpowerplan/`)
 
-Sanctioned headcount and the requests to go past it — a different tool from
-Plant Manpower, which is the daily register of hours. Granted separately
-(`AppKey.MANPOWER_PLAN`, view id `manpower-plan`). Three screens behind one
-header: Overview, Requests, Setup.
+Sanctioned headcount, who is actually on the floor, and the requests to go
+past the plan — a different tool from Plant Manpower, which is the daily
+register of hours. Granted separately (`AppKey.MANPOWER_PLAN`, view id
+`manpower-plan`). Five screens behind one header: The plan, Requests,
+Workforce, Analytics, Setup, each its own file beside `ManpowerPlanPage.tsx`,
+which is the shell and nothing else.
 
+**The tabs are drawn from `/me/`, never guessed.** `Me.rights` is the list of
+what the server will let this person do and the shell shows the screens those
+rights reach. It is **not** the security boundary — the server checks the same
+right again on every call — so nothing in here may infer a right from a level,
+a department or a job title, and when in doubt the tab is hidden and the person
+asks. `me.source === 'default'` means nobody has set their rights yet, and the
+page says so rather than looking broken.
+
+**A field somebody may not see is absent from the payload, not blank.** A
+supervisor without the attendance right gets workforce rows with no `inTime`
+key and `canSeeTimes: false`; the columns then do not exist. **Never
+`?? '—'` on a missing punch** — that turns "you may not see this" into "they
+did not swipe", about a named colleague.
+
+Other rules the screens keep:
+
+- **Cards count the scope, tables count the filter.** The workforce KPI tiles
+  are toggles and their counts come from the pre-filter set, so clicking one
+  does not zero the others — the same contract as the attendance dashboards.
+- **The level is the preset and a tick is the exception.** The rights editor
+  shows what the level grants and records only departures from it, ringed in
+  amber. `manage_access` / `manage_ladder` are disabled below the Administrator
+  level, matching the server, which strips them whatever the dict says.
+- Lateness chips say "late (shift unknown)" where the feed has no shift
+  column. Keep the qualifier — the figure is assumed, not measured.
+- Chart hues come from `HUE` in `ui.tsx`: the already-validated teal / amber /
+  rose / violet. **Do not re-pick them by eye and do not add a fifth.** Amber is
+  the one under 3:1 contrast on white, which is why every bar drawn in it
+  prints its number beside it.
+- Light ground, like the rest of the intranet. The header rail is a faint
+  gradient, not a dark slab — Plant Manpower was built dark once and had to be
+  redone.
 - **Nothing on this page computes a headcount.** Sanctioned, approved extras,
   actual and the gap all come from `/overview/`, so a tile, a table row and a
   total cannot disagree — same rule as the Plant Manpower dashboard.

@@ -1,1 +1,1 @@
-export { ManpowerPlanPage } from './ManpowerPlanPage';
+export { default as ManpowerPlanPage } from './ManpowerPlanPage';
