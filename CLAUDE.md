@@ -677,6 +677,10 @@ Other rules the screens keep:
   cannot carry a key and React then re-renders the wrong row on expand.
 - **Six screens now, not five.** People flow (`MovementScreen.tsx`) sits
   behind the same `view_analytics` right as Analytics.
+- **The plan and the board are joined.** A department drawer offers "See the
+  people", which switches tab and seeds the board's existing debounced search
+  with the department name — rather than inventing a second filter the server
+  would have to learn. It is offered only with `view_people`.
 
 ### The plan opens on one figure, not four tiles
 
@@ -709,13 +713,83 @@ have no account. Both panels stay.
 `new Date(month)`** — that parses as UTC midnight and in IST renders the month
 before.
 
+### Detail comes forward; the list stays put
+
+`ui.tsx` carries two dialog shells and they are not interchangeable:
+
+- **`Modal` is a decision.** It interrupts: raise a request, confirm a
+  rejection or a withdrawal, correct a signed figure.
+- **`Drawer` is a reading.** It slides in beside the list you came from,
+  because the next thing you want is usually the row below — which is why
+  every drawer has **Previous / Next**, and why they step through the
+  *filtered* list rather than the whole one.
+
+Both run through `useLayer`: Escape closes, the page behind stops scrolling,
+the backdrop is clickable, focus moves into the panel and returns to where it
+was. The scroll lock **restores the previous `overflow` rather than clearing
+it**, so a confirm opened over a drawer does not unlock the page as it closes.
+
+Three screens were rebuilt onto this and the reason is the same each time: a
+department used to expand inline and push twenty rows down the page, and a
+request rendered as a tall card carrying its reason, four rungs, every note
+and up to four controls — twelve of those is a page nobody reaches the bottom
+of, and the one waiting on you looked like the eleven that were not.
+
+### Filters, sorting, and what the toolbar owes you
+
+`Toolbar` is the sticky bar: controls on the left, **"n of m shown"** on the
+right, and a Clear filters button that appears only once something is
+narrowed. Never ship a filter without that count — narrowing to nothing and
+not knowing why is how people decide a screen is broken.
+
+- **Facets are built from the rows actually present**, never from the master.
+  A department dropdown offering twenty where the board holds three is a list
+  that mostly answers "nobody".
+- `Toggle` carries its own count and **disables at nil rather than hiding** —
+  a filter that disappears when empty makes the row of them move under the
+  cursor.
+- `useSort` holds the sorting. Pressing the column in force flips direction; a
+  new column starts **descending**, which for every figure here ("biggest
+  gap", "longest waiting", "most people") is what somebody wants first.
+- `SortHead` shows its arrow **only on the column in force**. Three greyed
+  arrows across a header row read as decoration and stop meaning "press me".
+- Blanks sort last in both directions: an empty punch time is not an early
+  arrival, and a decided request has no waiting time.
+
+### Donut and Funnel
+
+Same colour rule as `Stack`: **three parts, four at the very most, each
+labelled with its own number**, in the validated order teal → violet → amber.
+Two consequences already in the code — Analytics draws rejected and withdrawn
+as one slice, and the workforce donut leaves lateness out entirely, because
+somebody who came in late is *also* on the floor or gone home and one person
+cannot sit in two parts of one whole.
+
+`Funnel` is plain bars on one scale with the **drop named between them**, not
+a tapering polygon: a taper encodes the same number twice, in width and in
+area, and the area always lies.
+
+### Toasts, and `Skeleton`
+
+Actions in here send mail and change what other people see. The old screens
+answered a press by quietly re-fetching, which looks identical to a press that
+did nothing. `useToasts` lives in the shell and `push` is handed down;
+**errors stay until dismissed, successes clear themselves** — nobody needs to
+sweep up good news. Say what actually happened ("Reminder mailed to …",
+"Recorded 3 of 5 as joined"), not "Saved".
+
+`Skeleton` replaced the "Reading the plan…" line. Every screen here is a row
+of tiles over a table and drawing that shape while it loads is the difference
+between waiting and wondering.
+
 ### Reminders, and a request that ran out
 
 `canRemind` on a row is the server's own answer, cooldown included, so the
-button is hidden rather than pressed and refused. **The confirmation sits
-outside the action block**: the button disappears the moment the reminder
-lands, and a confirmation that vanishes with it reads as nothing having
-happened.
+button is hidden rather than pressed and refused. **The confirmation must
+outlive the button**: the button disappears the moment the reminder lands
+(the server starts a cooldown), and a confirmation rendered inside the same
+block vanishes with it, which reads as nothing having happened. It is a toast
+now, which is outside the drawer entirely and survives the drawer closing too.
 
 `expired` is approved **and** past the date it was needed to. It is still
 labelled Approved by the server, because expiry is a fact about today's date

@@ -57,6 +57,13 @@
     0% { transform: scaleX(0); transform-origin: left; }
     100% { transform: scaleX(1); transform-origin: left; }
   }
+  /* The slide-over used by Manpower Planning's detail drawers. Travel is
+     short and the easing overshoots slightly, so the panel reads as having
+     been pulled in rather than teleported. */
+  @keyframes drawer-in {
+    0% { opacity: 0; transform: translateX(28px); }
+    100% { opacity: 1; transform: translateX(0); }
+  }
   @keyframes confetti {
     0% { opacity: 1; transform: translateY(0) rotate(0deg); }
     100% { opacity: 0; transform: translateY(120px) rotate(540deg); }

@@ -27,7 +27,7 @@ import type {
   AccessList, Analytics, Departments, Me, Movement, Overview, RequisitionList, Right, Role,
   RoleRow, WorkforceBoard,
 } from './api';
-import { Banner, Chip, iso } from './ui';
+import { Banner, Chip, iso, Skeleton, Toasts, useToasts } from './ui';
 import OverviewScreen from './OverviewScreen';
 import WorkforceScreen from './WorkforceScreen';
 import RequestsScreen from './RequestsScreen';
@@ -70,6 +70,7 @@ type Roles = {
 };
 
 export default function ManpowerPlanPage({ onBack }: { onBack: () => void }) {
+  const { toasts, push, drop } = useToasts();
   const [me, setMe] = useState<Me | null>(null);
   const [tab, setTab] = useState<Tab>('plan');
   const [error, setError] = useState('');
@@ -156,6 +157,17 @@ export default function ManpowerPlanPage({ onBack }: { onBack: () => void }) {
   }, [me, tab, loadPlan, loadBoard, loadRequests, loadSetup, fail]);
 
   const refreshMe = useCallback(() => { getMe().then(setMe).catch(fail); }, [fail]);
+
+  /* The plan answers "which department is short"; the board answers "who is
+     actually in it". They were two tabs with no road between them, so the
+     department drawer now carries one: it switches tab and seeds the search
+     the board already debounces, rather than inventing a second filter the
+     server would have to learn. */
+  const seePeople = useCallback((d: { name: string }) => {
+    setSearch(d.name);
+    setDebounced(d.name);
+    setTab('workforce');
+  }, []);
 
   if (!me) {
     return (
@@ -244,7 +256,8 @@ export default function ManpowerPlanPage({ onBack }: { onBack: () => void }) {
           <OverviewScreen data={overview} me={me} busy={busy}
             onRefresh={() => loadPlan(true)} onReload={() => loadPlan()}
             onExport={me.rights.includes('export')
-              ? () => { downloadCsv('plan').catch(fail); } : undefined} />
+              ? () => { downloadCsv('plan').catch(fail); } : undefined}
+            onSeePeople={me.rights.includes('view_people') ? seePeople : undefined} />
         ) : <Loading />)}
 
       {tab === 'workforce' && (board
@@ -263,26 +276,31 @@ export default function ManpowerPlanPage({ onBack }: { onBack: () => void }) {
             filter={filter} onFilter={setFilter}
             onReload={() => { loadRequests(); refreshMe(); }}
             onExport={me.rights.includes('export')
-              ? () => { downloadCsv('requests').catch(fail); } : undefined} />
+              ? () => { downloadCsv('requests').catch(fail); } : undefined}
+            onToast={push} />
         ) : <Loading />)}
 
-      {tab === 'analytics' && (analytics ? <AnalyticsScreen data={analytics} /> : <Loading />)}
+      {tab === 'analytics' && (analytics ? <AnalyticsScreen data={analytics} />
+        : <Loading tiles={4} rows={8} />)}
 
-      {tab === 'movement' && (movement ? <MovementScreen data={movement} /> : <Loading />)}
+      {tab === 'movement' && (movement ? <MovementScreen data={movement} />
+        : <Loading tiles={0} rows={8} />)}
 
       {tab === 'setup' && (departments && roles && access
         ? (
           <SetupScreen me={me} departments={departments} roles={roles} access={access}
             onReload={() => { loadSetup(); refreshMe(); }} />
-        ) : <Loading />)}
+        ) : <Loading tiles={0} rows={8} />)}
+
+      <Toasts toasts={toasts} onDrop={drop} />
     </div>
   );
 }
 
-function Loading() {
-  return (
-    <p className="flex items-center gap-2 py-10 justify-center text-[12.5px] text-slate-500">
-      <Loader2 className="w-4 h-4 animate-spin" />Reading the plan…
-    </p>
-  );
+/* The shape of what is coming rather than a spinner: every one of these
+   screens is a row of tiles over a table, and showing that while it loads is
+   the difference between waiting and wondering whether anything is
+   happening. */
+function Loading({ tiles = 4, rows = 6 }: { tiles?: number; rows?: number }) {
+  return <Skeleton tiles={tiles} rows={rows} />;
 }

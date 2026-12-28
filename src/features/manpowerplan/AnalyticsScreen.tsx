@@ -10,13 +10,14 @@ import {
   AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarX2, Hourglass, Timer, Users, Zap,
 } from 'lucide-react';
 import type { Analytics } from './api';
-import { Banner, BarRow, Card, Chip, Empty, HUE, since, Tile, Trend } from './ui';
+import { Banner, BarRow, Card, Chip, Donut, Empty, Funnel, HUE, since, Tile, Trend } from './ui';
 
 export default function AnalyticsScreen({ data }: { data: Analytics }) {
   const worstGap = Math.max(1, ...data.shortest.map((r) => r.gap));
   const worstOver = Math.max(1, ...data.over.map((r) => Math.abs(r.gap)));
   const slowest = Math.max(1, ...data.turnaround.map((t) => t.averageHours ?? 0));
-  const decided = data.funnel.find((f) => f.status === 'approved')?.count ?? 0;
+  const byStatus = (k: string) => data.funnel.find((f) => f.status === k)?.count ?? 0;
+  const decided = byStatus('approved');
   const total = data.funnel.reduce((n, f) => n + f.count, 0);
 
   return (
@@ -104,6 +105,28 @@ export default function AnalyticsScreen({ data }: { data: Analytics }) {
           </div>
         </Card>
 
+        <Card title="How every request ended up"
+          subtitle="Each one counted once, by where it stands today.">
+          {total === 0 ? (
+            <Empty>No request has been raised for any department in your scope.</Empty>
+          ) : (
+            <>
+              <Donut centre={total} caption="requests"
+                parts={[
+                  { label: 'Approved', value: byStatus('approved'), hue: HUE.teal },
+                  { label: 'Still open', value: byStatus('pending'), hue: HUE.amber },
+                  { label: 'Rejected or withdrawn',
+                    value: byStatus('rejected') + byStatus('withdrawn'), hue: HUE.violet },
+                ]} />
+              <p className="mt-3 text-[11px] text-slate-500 leading-relaxed">
+                Rejected and withdrawn are drawn as one slice: a fourth categorical hue cannot
+                be told apart reliably, and the two are counted separately in the chips beside
+                the monthly trend.
+              </p>
+            </>
+          )}
+        </Card>
+
         <Card title="How long the open ones have been open"
           subtitle="In bands, not averaged: one request parked for six weeks beside nine decided the same day averages to nothing.">
           {data.ageing.every((a) => a.count === 0) ? (
@@ -120,18 +143,18 @@ export default function AnalyticsScreen({ data }: { data: Analytics }) {
         </Card>
 
         <Card title="Asked for, approved, joined"
-          subtitle="Where the people go between a request and a start date.">
-          <div className="space-y-1">
-            <BarRow label="Asked for" value={data.peopleAsked}
-              max={Math.max(1, data.peopleAsked)} hue={HUE.violet} suffix=" people" />
-            <BarRow label="Approved" value={data.peopleApproved}
-              max={Math.max(1, data.peopleAsked)} hue={HUE.teal} suffix=" people" />
-            <BarRow label="Actually joined" value={data.peopleJoined}
-              max={Math.max(1, data.peopleAsked)} hue={HUE.amber} suffix=" people" />
-          </div>
+          subtitle="Where the people go between a request and a start date — the drops are the point.">
+          <Funnel steps={[
+            { label: 'Asked for', value: data.peopleAsked, hue: HUE.violet, note: 'people' },
+            { label: 'Approved', value: data.peopleApproved, hue: HUE.teal, note: 'people' },
+            { label: 'Actually joined', value: data.peopleJoined, hue: HUE.amber,
+              note: data.daysToFill != null ? `${data.daysToFill} days on average` : 'people' },
+          ]} />
           <p className="mt-3 text-[11px] text-slate-500 leading-relaxed">
-            The last bar is HR's own column and moves after approval. A gap between the middle
-            and the last one is hiring still to happen, not a figure that disagrees.
+            The last step is HR's own column and moves after approval. A gap between the middle
+            and the last one is hiring still to happen, not a figure that disagrees — and a
+            step that rises above the one over it means people joined against an approval that
+            was granted before this window opened.
           </p>
         </Card>
       </div>

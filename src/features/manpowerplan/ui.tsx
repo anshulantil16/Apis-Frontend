@@ -13,8 +13,11 @@
  * light content area, and a dark slab in the middle of it reads as a different
  * product — the Plant Manpower dashboard was built that way once and had to be
  * redone. */
+import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { AlertTriangle, Info } from 'lucide-react';
+import {
+  AlertTriangle, Check, ChevronDown, Info, Search, SlidersHorizontal, X,
+} from 'lucide-react';
 
 export const HUE = {
   teal: '#0d9488',
@@ -398,6 +401,536 @@ export function Spark({ data, hue = HUE.teal, suffix = '' }: {
           {data[data.length - 1].label} · {data[data.length - 1].value}{suffix}
         </span>
       </div>
+    </div>
+  );
+}
+
+/* ───────────────────────── Layers ─────────────────────────
+ *
+ * Everything below this line exists because the tool could only ever show
+ * one thing at a time. A department opened an inline row that pushed the
+ * table down; a person could not be opened at all. Detail now comes forward
+ * over the page and leaves the list where it was, which is what lets a long
+ * table stay a long table.
+ *
+ * Two shells, used for two different jobs, and not interchangeable:
+ *   Modal  — a decision. It interrupts: raise this, approve this, confirm.
+ *   Drawer — a reading. It slides in beside the list you came from, because
+ *            the next thing you want is usually the row below.
+ *
+ * Both are real dialogs: Escape closes them, the page behind them stops
+ * scrolling, the backdrop is clickable, and focus moves into the panel so a
+ * keyboard lands inside it rather than back at the top of the document.
+ * ────────────────────────────────────────────────────────── */
+
+/* The behaviour shared by both. Returns the ref to hang on the panel.
+ *
+ * The scroll lock restores whatever `overflow` was there before rather than
+ * clearing it: two layers open at once (a drawer, then a confirm over it)
+ * would otherwise have the inner one unlock the page as it closes. */
+function useLayer(open: boolean, onClose: () => void) {
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    const focused = document.activeElement as HTMLElement | null;
+    panel.current?.focus();
+    return () => {
+      document.body.style.overflow = previous;
+      document.removeEventListener('keydown', onKey);
+      focused?.focus?.();
+    };
+  }, [open, onClose]);
+  return panel;
+}
+
+const WIDTH = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl', xl: 'max-w-5xl' } as const;
+
+export function Modal({ open, title, subtitle, onClose, children, footer, size = 'md', tone }: {
+  open: boolean; title: string; subtitle?: string; onClose: () => void;
+  children: ReactNode; footer?: ReactNode; size?: keyof typeof WIDTH; tone?: string;
+}) {
+  const panel = useLayer(open, onClose);
+  const titleId = useId();
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-[120] flex items-start sm:items-center justify-center
+      px-3 py-6 sm:p-6 bg-slate-900/40 backdrop-blur-[2px] animate-fade overflow-y-auto"
+      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId}
+        className={`animate-pop relative w-full ${WIDTH[size]} rounded-2xl bg-white
+          shadow-[0_32px_80px_-20px_rgba(15,23,42,0.45)] ring-1 ring-slate-900/10
+          outline-none my-auto`}>
+        <div className="absolute inset-x-0 top-0 h-[3px] rounded-t-2xl"
+          style={{ background: tone ?? HUE.teal }} />
+        <header className="flex items-start gap-3 px-5 pt-5 pb-3">
+          <div className="min-w-0 flex-1">
+            <h2 id={titleId} className="text-[15px] font-black tracking-tight text-slate-900">
+              {title}
+            </h2>
+            {subtitle && <p className="mt-0.5 text-[11.5px] text-slate-500">{subtitle}</p>}
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close"
+            className="shrink-0 -mt-1 -mr-1 p-1.5 rounded-lg text-slate-400 hover:bg-slate-100
+              hover:text-slate-700 transition-colors">
+            <X className="w-4 h-4" />
+          </button>
+        </header>
+        <div className="px-5 pb-5 max-h-[68vh] overflow-y-auto">{children}</div>
+        {footer && (
+          <footer className="flex flex-wrap items-center gap-2 px-5 py-3.5 border-t
+            border-slate-100 bg-slate-50/70 rounded-b-2xl">
+            {footer}
+          </footer>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function Drawer({ open, title, subtitle, onClose, children, footer, chips }: {
+  open: boolean; title: string; subtitle?: string; onClose: () => void;
+  children: ReactNode; footer?: ReactNode; chips?: ReactNode;
+}) {
+  const panel = useLayer(open, onClose);
+  const titleId = useId();
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-[120] flex justify-end bg-slate-900/40
+      backdrop-blur-[2px] animate-fade"
+      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId}
+        style={{ animation: 'drawer-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both' }}
+        className="relative w-full sm:max-w-[520px] h-full bg-white shadow-2xl
+          ring-1 ring-slate-900/10 outline-none flex flex-col">
+        <header className="px-5 pt-5 pb-3 border-b border-slate-100">
+          <div className="flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <h2 id={titleId} className="text-[16px] font-black tracking-tight text-slate-900">
+                {title}
+              </h2>
+              {subtitle && <p className="mt-0.5 text-[11.5px] text-slate-500">{subtitle}</p>}
+            </div>
+            <button type="button" onClick={onClose} aria-label="Close"
+              className="shrink-0 -mt-1 -mr-1 p-1.5 rounded-lg text-slate-400 hover:bg-slate-100
+                hover:text-slate-700 transition-colors">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          {chips && <div className="mt-2.5 flex flex-wrap gap-1.5">{chips}</div>}
+        </header>
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">{children}</div>
+        {footer && (
+          <footer className="flex flex-wrap items-center gap-2 px-5 py-3.5 border-t
+            border-slate-100 bg-slate-50/70">
+            {footer}
+          </footer>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ───────────────────────── Controls ─────────────────────────
+ *
+ * A filter is only useful if you can see it is on. Every control here shows
+ * its current value in its own face rather than in a panel somewhere else,
+ * and `Toolbar` prints a running count of what survives plus one button that
+ * puts everything back — which is the control people actually reach for once
+ * they have narrowed too far.
+ * ────────────────────────────────────────────────────────── */
+
+export function Toolbar({ children, count, of, onClear, extra }: {
+  children: ReactNode; count?: number; of?: number; onClear?: () => void; extra?: ReactNode;
+}) {
+  const narrowed = count != null && of != null && count !== of;
+  return (
+    <div className="sticky top-0 z-20 -mx-1 px-1 py-2 bg-slate-50/85 backdrop-blur-sm
+      supports-[backdrop-filter]:bg-slate-50/70 rounded-xl">
+      <div className="flex flex-wrap items-center gap-2">
+        <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden />
+        {children}
+        <div className="flex-1" />
+        {count != null && of != null && (
+          <span className={`text-[11.5px] font-bold tabular-nums whitespace-nowrap
+            ${narrowed ? 'text-slate-900' : 'text-slate-500'}`}>
+            {narrowed ? `${count} of ${of}` : `${of}`} shown
+          </span>
+        )}
+        {narrowed && onClear && (
+          <button type="button" onClick={onClear}
+            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px]
+              font-bold text-slate-500 ring-1 ring-slate-200 bg-white hover:text-slate-900
+              hover:ring-slate-300 transition-colors">
+            <X className="w-3 h-3" />Clear filters
+          </button>
+        )}
+        {extra}
+      </div>
+    </div>
+  );
+}
+
+export function SearchBox({ value, onChange, placeholder, wide }: {
+  value: string; onChange: (v: string) => void; placeholder: string; wide?: boolean;
+}) {
+  return (
+    <div className={`relative ${wide ? 'flex-1 min-w-[180px]' : 'w-[190px]'}`}>
+      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"
+        aria-hidden />
+      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
+        aria-label={placeholder}
+        className="w-full rounded-lg bg-white ring-1 ring-slate-200 pl-8 pr-7 py-1.5
+          text-[12.5px] font-medium text-slate-800 placeholder:text-slate-400
+          focus:ring-2 focus:ring-slate-400 outline-none transition-shadow" />
+      {value && (
+        <button type="button" onClick={() => onChange('')} aria-label="Clear the search"
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 rounded
+            text-slate-400 hover:text-slate-700">
+          <X className="w-3 h-3" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+/* A select that looks like the rest of the bar and says what it is filtering
+   even when nothing is chosen — "All departments" rather than a blank box. */
+export function Picker<T extends string>({ value, onChange, options, label }: {
+  value: T; onChange: (v: T) => void; label: string;
+  options: { value: T; label: string }[];
+}) {
+  const on = options.length > 0 && value !== options[0].value;
+  return (
+    <div className="relative">
+      <select value={value} onChange={(e) => onChange(e.target.value as T)} aria-label={label}
+        className={`appearance-none rounded-lg pl-2.5 pr-7 py-1.5 text-[11.5px] font-bold
+          ring-1 outline-none cursor-pointer transition-colors max-w-[200px] truncate
+          ${on ? 'bg-slate-900 text-white ring-slate-900'
+            : 'bg-white text-slate-600 ring-slate-200 hover:ring-slate-300'}`}>
+        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+      <ChevronDown className={`w-3 h-3 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none
+        ${on ? 'text-white/70' : 'text-slate-400'}`} aria-hidden />
+    </div>
+  );
+}
+
+export function Segmented<T extends string>({ value, onChange, options, label }: {
+  value: T; onChange: (v: T) => void; label: string;
+  options: { value: T; label: string; icon?: React.ComponentType<{ className?: string }> }[];
+}) {
+  return (
+    <div role="group" aria-label={label}
+      className="inline-flex rounded-lg bg-slate-100 p-0.5 ring-1 ring-slate-200">
+      {options.map((o) => (
+        <button key={o.value} type="button" onClick={() => onChange(o.value)}
+          aria-pressed={value === o.value}
+          className={`inline-flex items-center gap-1 rounded-[6px] px-2.5 py-1 text-[11.5px]
+            font-bold transition-all
+            ${value === o.value ? 'bg-white text-slate-900 shadow-sm'
+              : 'text-slate-500 hover:text-slate-700'}`}>
+          {o.icon && <o.icon className="w-3.5 h-3.5" />}{o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/* A toggle that carries its own count, so you can see there is nothing behind
+   it before you press it. Disabled at nil rather than hidden: a filter that
+   disappears when it is empty makes the row of them move under the cursor. */
+export function Toggle({ on, onClick, children, count, tone = 'slate' }: {
+  on: boolean; onClick: () => void; children: ReactNode; count?: number;
+  tone?: 'slate' | 'amber' | 'rose' | 'teal' | 'violet';
+}) {
+  const live: Record<string, string> = {
+    slate: 'bg-slate-900 text-white ring-slate-900',
+    amber: 'bg-amber-500 text-white ring-amber-500',
+    rose: 'bg-rose-600 text-white ring-rose-600',
+    teal: 'bg-teal-600 text-white ring-teal-600',
+    violet: 'bg-violet-600 text-white ring-violet-600',
+  };
+  const empty = count === 0;
+  return (
+    <button type="button" onClick={onClick} disabled={empty} aria-pressed={on}
+      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11.5px]
+        font-bold ring-1 transition-all
+        ${on ? live[tone]
+          : 'bg-white text-slate-600 ring-slate-200 hover:ring-slate-300 hover:bg-slate-50'}
+        ${empty ? 'opacity-40 cursor-not-allowed' : ''}`}>
+      {children}
+      {count != null && (
+        <span className={`rounded-full px-1.5 text-[10px] font-black tabular-nums
+          ${on ? 'bg-white/25' : 'bg-slate-100 text-slate-500'}`}>{count}</span>
+      )}
+    </button>
+  );
+}
+
+/* A sortable column heading. The arrow only appears on the column in force —
+   three greyed arrows across a header row read as decoration and stop
+   meaning "press me". */
+export function SortHead<T extends string>({ col, by, dir, onSort, children, right }: {
+  col: T; by: T; dir: 'asc' | 'desc'; onSort: (c: T) => void;
+  children: ReactNode; right?: boolean;
+}) {
+  const on = by === col;
+  return (
+    <th scope="col" className={`pb-2 ${right ? 'text-right' : 'text-left'} px-2 first:pl-0 last:pr-0`}
+      aria-sort={on ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+      <button type="button" onClick={() => onSort(col)}
+        className={`inline-flex items-center gap-1 text-[10.5px] font-bold uppercase
+          tracking-wide transition-colors ${right ? 'flex-row-reverse' : ''}
+          ${on ? 'text-slate-900' : 'text-slate-500 hover:text-slate-700'}`}>
+        {children}
+        <ChevronDown aria-hidden
+          className={`w-3 h-3 transition-[transform,opacity] ${on ? 'opacity-100' : 'opacity-0'}
+            ${on && dir === 'asc' ? 'rotate-180' : ''}`} />
+      </button>
+    </th>
+  );
+}
+
+/* Sorting state, in one place because four screens were about to grow their
+   own. Pressing the column already in force flips the direction; a new
+   column starts descending, which for every figure in this tool ("biggest
+   gap", "longest waiting", "most people") is the order somebody wants first. */
+export function useSort<T extends string>(initial: T, initialDir: 'asc' | 'desc' = 'desc') {
+  const [by, setBy] = useState<T>(initial);
+  const [dir, setDir] = useState<'asc' | 'desc'>(initialDir);
+  const onSort = (c: T) => {
+    if (c === by) setDir(dir === 'asc' ? 'desc' : 'asc');
+    else { setBy(c); setDir('desc'); }
+  };
+  return { by, dir, onSort, sign: dir === 'asc' ? 1 : -1 };
+}
+
+/* ───────────────────────── More charts ───────────────────── */
+
+/* A ring split into named parts, with the whole printed in the middle.
+ *
+ * Same rule as Stack and for the same reason: **three parts, four at the
+ * very most, every one of them labelled with its own number.** The validated
+ * order is teal, violet, amber — a fifth hue cannot be drawn so that
+ * everybody can tell it apart, and amber is under 3:1 on white, which the
+ * printed number is what makes legal.
+ *
+ * The 2px gap between segments is drawn as surface, not as a stroke: a ring
+ * whose parts touch reads as one part at a glance. */
+export function Donut({ parts, centre, caption, size = 132 }: {
+  parts: { label: string; value: number; hue: string }[];
+  centre?: string | number; caption?: string; size?: number;
+}) {
+  const live = parts.filter((p) => p.value > 0);
+  const sum = live.reduce((n, p) => n + p.value, 0);
+  if (sum <= 0) return <Empty>Nothing to split up yet.</Empty>;
+  const stroke = 14;
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const gap = live.length > 1 ? 3 : 0;
+  let run = 0;
+  return (
+    <div className="flex items-center gap-4 flex-wrap">
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img"
+        aria-label={live.map((p) => `${p.label}: ${p.value}`).join(', ')} className="shrink-0">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#f1f5f9"
+          strokeWidth={stroke} />
+        {live.map((p) => {
+          const len = (p.value / sum) * c;
+          const seg = (
+            <circle key={p.label} cx={size / 2} cy={size / 2} r={r} fill="none" stroke={p.hue}
+              strokeWidth={stroke} strokeDasharray={`${Math.max(0, len - gap)} ${c}`}
+              strokeDashoffset={-run} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
+          );
+          run += len;
+          return seg;
+        })}
+        {centre != null && (
+          <>
+            <text x={size / 2} y={size / 2 + 2} textAnchor="middle"
+              className="fill-slate-900 font-black tabular-nums" style={{ fontSize: 23 }}>
+              {centre}
+            </text>
+            {caption && (
+              <text x={size / 2} y={size / 2 + 17} textAnchor="middle"
+                className="fill-slate-400 font-bold" style={{ fontSize: 9, letterSpacing: 0.4 }}>
+                {caption.toUpperCase()}
+              </text>
+            )}
+          </>
+        )}
+      </svg>
+      <dl className="min-w-[128px] space-y-1.5">
+        {parts.map((p) => (
+          <div key={p.label} className="flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: p.hue }} />
+            <dt className="text-[11.5px] text-slate-600 flex-1 truncate">{p.label}</dt>
+            <dd className="text-[12.5px] font-black tabular-nums text-slate-900">{p.value}</dd>
+            <dd className="text-[10.5px] tabular-nums text-slate-400 w-9 text-right">
+              {sum ? Math.round((100 * p.value) / sum) : 0}%
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+/* Asked for → approved → joined, as the shape it actually is.
+ *
+ * Three bars on one scale with the drop named between them. A funnel is the
+ * one form where the gaps are the content: "47 asked for, 31 approved" is
+ * two numbers, and "16 never approved" is the sentence somebody repeats in a
+ * meeting. Drawn as plain bars, not a tapering polygon — a taper encodes the
+ * same number twice, in width and in area, and the area always lies. */
+export function Funnel({ steps }: {
+  steps: { label: string; value: number; hue: string; note?: string }[];
+}) {
+  const top = Math.max(1, ...steps.map((s) => s.value));
+  return (
+    <div className="space-y-1">
+      {steps.map((s, i) => {
+        const before = i > 0 ? steps[i - 1] : null;
+        const drop = before ? before.value - s.value : 0;
+        return (
+          <div key={s.label}>
+            {before && (
+              <div className="flex items-center gap-2 pl-1 py-1">
+                <span className="w-px h-4 bg-slate-200" aria-hidden />
+                <span className={`text-[10.5px] font-bold tabular-nums
+                  ${drop > 0 ? 'text-slate-500' : 'text-slate-300'}`}>
+                  {drop > 0 ? `− ${drop} did not carry through`
+                    : drop < 0 ? `+ ${Math.abs(drop)} more than the step above`
+                      : 'all carried through'}
+                </span>
+              </div>
+            )}
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 items-center">
+              <div className="min-w-0">
+                <div className="flex items-baseline gap-2">
+                  <span className="text-[12px] font-semibold text-slate-700">{s.label}</span>
+                  {s.note && <span className="text-[10.5px] text-slate-400">{s.note}</span>}
+                </div>
+                <div className="mt-1 h-[10px] rounded-full bg-slate-100 overflow-hidden">
+                  <div className="h-full rounded-full transition-[width] duration-700"
+                    style={{ width: `${Math.max(1.5, (s.value / top) * 100)}%`, background: s.hue }} />
+                </div>
+              </div>
+              <span className="text-[14px] font-black tabular-nums text-slate-900">{s.value}</span>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/* A proportion inside a table cell, where there is no room for an axis. The
+   number stays in its own column beside it — this is the shading, not the
+   figure. */
+export function MiniBar({ value, max, hue = HUE.teal }: {
+  value: number; max: number; hue?: string;
+}) {
+  return (
+    <span className="inline-block w-full h-[6px] rounded-full bg-slate-100 overflow-hidden"
+      aria-hidden>
+      <span className="block h-full rounded-full"
+        style={{ width: `${max > 0 ? Math.min(100, Math.max(2, (value / max) * 100)) : 0}%`,
+          background: hue }} />
+    </span>
+  );
+}
+
+/* ───────────────────────── Small parts ───────────────────── */
+
+/* A labelled fact in a drawer. Dash for absent, never a blank: an empty
+   right-hand column reads as a page that failed to load. */
+export function KeyRow({ k, children }: { k: string; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[120px_minmax(0,1fr)] gap-3 py-1.5 border-b
+      border-slate-100 last:border-0">
+      <dt className="text-[10.5px] font-bold uppercase tracking-wide text-slate-400 pt-0.5">
+        {k}
+      </dt>
+      <dd className="text-[12.5px] font-semibold text-slate-800 min-w-0">
+        {children === '' || children == null ? <span className="text-slate-300">—</span> : children}
+      </dd>
+    </div>
+  );
+}
+
+/* The shape of what is coming, while it comes. A spinner says "something is
+   happening"; this says "a table of rows is happening", which is the
+   difference between waiting and wondering. */
+export function Skeleton({ rows = 5, tiles = 0 }: { rows?: number; tiles?: number }) {
+  const bar = 'rounded-lg bg-gradient-to-r from-slate-100 via-slate-200/70 to-slate-100'
+    + ' bg-[length:200%_100%] animate-shimmer';
+  return (
+    <div className="space-y-4" aria-busy="true" aria-live="polite">
+      <span className="sr-only">Loading</span>
+      {tiles > 0 && (
+        <div className="flex flex-wrap gap-3">
+          {Array.from({ length: tiles }, (_, i) => (
+            <div key={i} className={`${bar} flex-1 min-w-[158px] h-[76px]`} />
+          ))}
+        </div>
+      )}
+      <div className="rounded-xl ring-1 ring-slate-200 bg-white p-4 space-y-3">
+        <div className={`${bar} h-4 w-48`} />
+        {Array.from({ length: rows }, (_, i) => (
+          <div key={i} className={`${bar} h-7`} style={{ opacity: 1 - i * 0.12 }} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* Confirmation that something left the building.
+ *
+ * Actions in here send mail and change what other people see, and the old
+ * screens answered a press by quietly re-fetching — which looks identical to
+ * a press that did nothing. Errors stay until dismissed; successes go on
+ * their own, because nobody needs to clear away good news. */
+export interface Toast { id: number; text: string; kind: 'ok' | 'error' }
+
+export function useToasts() {
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const next = useRef(1);
+  const drop = (id: number) => setToasts((list) => list.filter((t) => t.id !== id));
+  const push = (text: string, kind: 'ok' | 'error' = 'ok') => {
+    const id = next.current++;
+    setToasts((list) => [...list, { id, text, kind }]);
+    if (kind === 'ok') setTimeout(() => drop(id), 4200);
+  };
+  return { toasts, push, drop };
+}
+
+export function Toasts({ toasts, onDrop }: { toasts: Toast[]; onDrop: (id: number) => void }) {
+  if (!toasts.length) return null;
+  return (
+    <div className="fixed bottom-5 right-5 z-[130] flex flex-col gap-2 max-w-[360px]"
+      role="status" aria-live="polite">
+      {toasts.map((t) => (
+        <div key={t.id}
+          className={`animate-slide-down flex items-start gap-2.5 rounded-xl px-3.5 py-2.5
+            shadow-lg ring-1 text-[12.5px] font-semibold
+            ${t.kind === 'ok' ? 'bg-white ring-teal-200 text-slate-800'
+              : 'bg-white ring-rose-200 text-rose-800'}`}>
+          <span className={`mt-0.5 shrink-0 rounded-full p-0.5
+            ${t.kind === 'ok' ? 'bg-teal-100 text-teal-700' : 'bg-rose-100 text-rose-700'}`}>
+            {t.kind === 'ok' ? <Check className="w-3 h-3" /> : <AlertTriangle className="w-3 h-3" />}
+          </span>
+          <p className="min-w-0 flex-1">{t.text}</p>
+          <button type="button" onClick={() => onDrop(t.id)} aria-label="Dismiss"
+            className="shrink-0 text-slate-300 hover:text-slate-600">
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      ))}
     </div>
   );
 }
