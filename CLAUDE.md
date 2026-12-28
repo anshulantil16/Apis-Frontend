@@ -817,3 +817,12 @@ labelled Approved by the server, because expiry is a fact about today's date
 and not a status — the `ran out` chip is the only thing that stops it reading
 identically to a live approval. The Requests filters gained **Urgent** and
 **Ran out** alongside the five that were there.
+
+## Nominations (`src/features/nominations/`)
+
+Sidebar entry right under Sign-ins, shown to **everybody** (no `canOpen`);
+App.tsx's `mayOpen` lets `'nominations'` through for the same reason. The
+form is a table: one row per colleague (2 to 6), the 8 values as tick
+columns, at most 4 ticks per row - the server's rules (backend CLAUDE.md),
+mirrored here only so the Save button can say what is missing. The Results
+tab shows when the form answer says `canSeeResults`.
