@@ -54,6 +54,7 @@ export function IdentityCardsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [open, setOpen] = useState<Row | null>(null);
+  const [saving, setSaving] = useState(false);
   const asked = useRef(0);
 
   useEffect(() => { const t = window.setTimeout(() => setQ(text.trim()), 350); return () => window.clearTimeout(t); }, [text]);
@@ -79,6 +80,35 @@ export function IdentityCardsPage() {
   }, [from, to, q, photo]);
   useEffect(() => { const t = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(t); }, [load]);
 
+  /* The same filters as the list, so the file holds exactly the cards on
+     screen (all of them - the screen stops at 1,000). */
+  const download = async () => {
+    setSaving(true);
+    try {
+      const qs = new URLSearchParams();
+      if (from) qs.set('from', from);
+      if (to) qs.set('to', to);
+      if (q) qs.set('q', q);
+      if (photo) qs.set('photo', photo);
+      const r = await apiFetch(`${API}/all/download/?${qs}`);
+      if (!r.ok) {
+        const d = await r.json().catch(() => ({}));
+        throw new Error(d.error || `Could not build the file (${r.status}).`);
+      }
+      const name = /filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '')?.[1] || 'Identity-Cards.xlsx';
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(await r.blob());
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      setError('');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not build the file.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const pick = (key: string) => {
     const p = PRESETS.find(x => x.key === key);
     if (!p) return;
@@ -95,8 +125,14 @@ export function IdentityCardsPage() {
           <h1 className="text-[22px] font-black text-slate-900 leading-tight">Identity Cards</h1>
           <p className="text-[13px] font-semibold text-amber-900/80">Every employee ID card saved on the intranet, with its photo and details.</p>
         </div>
+        <button type="button" onClick={() => void download()} disabled={saving || !data || data.counts.cards === 0}
+          title={`Excel of the ${data?.counts.cards ?? ''} cards matching the dates and filters below`}
+          className="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-white ring-1 ring-amber-300 px-3.5 py-2 text-[12.5px] font-black text-amber-800 shadow-sm hover:bg-amber-50 disabled:opacity-50">
+          {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+          Download Excel{data ? ` (${data.counts.cards.toLocaleString('en-IN')})` : ''}
+        </button>
         <button type="button" onClick={() => void load()} disabled={loading}
-          className="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-3.5 py-2 text-[12.5px] font-black text-white shadow-sm disabled:opacity-60">
+          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-3.5 py-2 text-[12.5px] font-black text-white shadow-sm disabled:opacity-60">
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />Refresh
         </button>
       </div>
