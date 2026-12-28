@@ -2323,12 +2323,31 @@ const NEWS_CATEGORIES = [
 ] as const;
 
 /* How many days before the strip is calling stale stories "latest updates".
-   Matches NewsItem.STALE_AFTER_DAYS on the server. */
-const NEWS_STALE_DAYS = 14;
+   Matches NewsItem.STALE_AFTER_DAYS on the server, which is now the strip
+   window itself: the dashboard carries today and yesterday and nothing
+   further back, and the server deletes a fetched story the day after it
+   stops qualifying. */
+const NEWS_STALE_DAYS = 2;
 
+/* Whole days between a 'YYYY-MM-DD' and today, both read in local time.
+   `new Date('2026-12-28')` is midnight UTC, which is 05:30 IST -- so before
+   half five in the morning today's own stories came out at -1 days old. That
+   never showed while the window was a month wide; at two days it is most of
+   the scale. */
 const daysSince = (iso: string) => {
-  const t = new Date(iso).getTime();
-  return Number.isNaN(t) ? 0 : Math.floor((Date.now() - t) / 86400000);
+  const [y, m, d] = (iso || '').split('-').map(Number);
+  if (!y || !m || !d) return 0;
+  const then = new Date(y, m - 1, d).getTime();
+  const now = new Date();
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  return Math.round((midnight - then) / 86400000);
+};
+
+/* The age as somebody would say it out loud. "0d old" is a thing no person
+   has ever said about this morning's news. */
+const ageLabel = (iso: string) => {
+  const d = daysSince(iso);
+  return d === 0 ? 'today' : d === 1 ? 'yesterday' : d < 0 ? 'dated ahead' : `${d}d old`;
 };
 
 /* ── Daily News ─────────────────────────────────────
@@ -2743,8 +2762,9 @@ function NewsAdmin({ onToast }: { onToast: (t: { t: string; ok: boolean }) => vo
         <div className="flex items-start gap-2.5 rounded-xl bg-amber-50 border border-amber-200 p-3">
           <Clock className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
           <p className="text-[12px] text-amber-900 font-semibold">
-            The newest story is {newestAge} days old, but the dashboard calls this strip
-            &ldquo;latest updates&rdquo;. Worth adding something, or taking the old ones down.
+            The newest story is {newestAge} days old, but the dashboard only carries
+            today and yesterday &mdash; so the strip is showing nothing at all right now.
+            Worth adding something, or checking that the feeds are still running.
           </p>
         </div>
       )}
@@ -2824,7 +2844,7 @@ function NewsAdmin({ onToast }: { onToast: (t: { t: string; ok: boolean }) => vo
                 </div>
                 <p className="text-[11.5px] text-slate-400 line-clamp-2 mt-0.5">{n.summary}</p>
                 <p className="text-[11px] text-slate-400 font-semibold mt-1">
-                  {n.categoryLabel} · {daysSince(n.publishedOn)}d old
+                  {n.categoryLabel} · {ageLabel(n.publishedOn)}
                   {n.sourceName ? ` · ${n.sourceName}` : ''}
                   {n.submittedBy ? ` · by ${n.submittedBy}` : ''}
                 </p>

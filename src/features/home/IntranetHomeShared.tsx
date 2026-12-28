@@ -701,9 +701,15 @@ export const newsTagStyle = (c: string) =>
    the feed has stopped moving; "3 weeks ago" does, which is the whole reason
    the age is shown rather than the date. */
 export function newsAge(iso: string): string {
-  const then = new Date(iso).getTime();
-  if (Number.isNaN(then)) return '';
-  const days = Math.floor((Date.now() - then) / 86400000);
+  // Both ends read as local midnights. `new Date('2026-12-28')` is midnight
+  // UTC, which is half five in the morning here -- so in the small hours the
+  // subtraction landed a day short and yesterday's story read "Today".
+  const [y, m, d] = (iso || '').split('-').map(Number);
+  if (!y || !m || !d) return '';
+  const then = new Date(y, m - 1, d).getTime();
+  const n = new Date();
+  const today = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
+  const days = Math.round((today - then) / 86400000);
   if (days <= 0) return 'Today';
   if (days === 1) return 'Yesterday';
   if (days < 7) return `${days} days ago`;
