@@ -1,0 +1,291 @@
+/* Identity Cards - every employee ID card saved on the intranet.
+
+   For a superadmin or someone granted "Identity Cards" (AppKey
+   IDENTITY_CARDS). Lists the cards people have saved through profile menu
+   > Identity Card, newest first, with the counts worked out on the server.
+   The date filter is the day a card was last saved (photo or details).
+
+   A card is opened from /api/idcard/people/<id>/ and drawn with the same
+   idCardDraw.ts the person's own popup uses, so HR sees exactly the card the
+   employee sees and downloads the same PNG. */
+import { useCallback, useEffect, useRef, useState } from 'react';
+import QRCode from 'qrcode';
+import {
+  Camera, CameraOff, Droplet, Download, IdCard, Loader2, Phone, RefreshCw, Search, Users, X,
+} from 'lucide-react';
+
+import { apiFetch } from '../portal/session';
+import { apiBase } from '../../apiBase';
+import { H, W, drawBack, drawFront, loadImage, qrText, type Card } from '../home/idCardDraw';
+
+const API = `${apiBase()}/api/idcard`;
+
+interface Row {
+  id: number; name: string; employeeCode: string; department: string; designation: string; location: string;
+  dateOfJoining: string | null; bloodGroup: string; mobile: string; emergencyMobile: string;
+  thumb: string | null; hasPhoto: boolean; photoUpdatedAt: string | null; updatedAt: string;
+}
+interface Data {
+  rows: Row[]; limited: boolean; firstDay: string | null; today: string;
+  counts: { cards: number; withPhoto: number; withoutPhoto: number; withBloodGroup: number; withEmergency: number };
+}
+
+/* A local yyyy-mm-dd - never toISOString, which is UTC and gives yesterday
+   in IST before 05:30. */
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const when = (s: string | null) => (s ? new Date(s).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
+
+const PRESETS: { key: string; label: string; range: () => [string, string] }[] = [
+  { key: 'all', label: 'All time', range: () => ['', ''] },
+  { key: 'today', label: 'Today', range: () => { const t = iso(new Date()); return [t, t]; } },
+  { key: '7', label: 'Last 7 days', range: () => { const d = new Date(); const t = iso(d); d.setDate(d.getDate() - 6); return [iso(d), t]; } },
+  { key: '30', label: 'Last 30 days', range: () => { const d = new Date(); const t = iso(d); d.setDate(d.getDate() - 29); return [iso(d), t]; } },
+  { key: 'month', label: 'This month', range: () => { const d = new Date(); const t = iso(d); d.setDate(1); return [iso(d), t]; } },
+];
+
+export function IdentityCardsPage() {
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [preset, setPreset] = useState('all');
+  const [text, setText] = useState('');
+  const [q, setQ] = useState('');
+  const [photo, setPhoto] = useState('');
+  const [data, setData] = useState<Data | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [open, setOpen] = useState<Row | null>(null);
+  const asked = useRef(0);
+
+  useEffect(() => { const t = window.setTimeout(() => setQ(text.trim()), 350); return () => window.clearTimeout(t); }, [text]);
+
+  const load = useCallback(async () => {
+    const me = ++asked.current;
+    setLoading(true);
+    try {
+      const qs = new URLSearchParams();
+      if (from) qs.set('from', from);
+      if (to) qs.set('to', to);
+      if (q) qs.set('q', q);
+      if (photo) qs.set('photo', photo);
+      const r = await apiFetch(`${API}/all/?${qs}`);
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || `Could not load the cards (${r.status}).`);
+      if (me === asked.current) { setData(d); setError(''); }
+    } catch (e) {
+      if (me === asked.current) setError(e instanceof Error ? e.message : 'Could not load the cards.');
+    } finally {
+      if (me === asked.current) setLoading(false);
+    }
+  }, [from, to, q, photo]);
+  useEffect(() => { const t = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(t); }, [load]);
+
+  const pick = (key: string) => {
+    const p = PRESETS.find(x => x.key === key);
+    if (!p) return;
+    const [a, b] = p.range();
+    setPreset(key); setFrom(a); setTo(b);
+  };
+
+  const c = data?.counts;
+  return (
+    <div className="p-4 sm:p-6 space-y-5 max-w-[1500px] mx-auto">
+      <div className="rounded-2xl ring-1 ring-amber-200 bg-gradient-to-r from-amber-100 via-amber-50 to-orange-50 px-6 py-5 flex flex-wrap items-center gap-4">
+        <span className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-sm flex items-center justify-center"><IdCard className="w-7 h-7" /></span>
+        <div>
+          <h1 className="text-[22px] font-black text-slate-900 leading-tight">Identity Cards</h1>
+          <p className="text-[13px] font-semibold text-amber-900/80">Every employee ID card saved on the intranet, with its photo and details.</p>
+        </div>
+        <button type="button" onClick={() => void load()} disabled={loading}
+          className="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-3.5 py-2 text-[12.5px] font-black text-white shadow-sm disabled:opacity-60">
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />Refresh
+        </button>
+      </div>
+
+      {/* Filters: one row. The dates are the day a card was last saved. */}
+      <div className="rounded-2xl bg-white ring-1 ring-slate-200 px-4 py-3 flex flex-wrap items-center gap-3">
+        <div className="flex rounded-xl bg-amber-50 ring-1 ring-amber-200 p-1">
+          {PRESETS.map(p => (
+            <button key={p.key} type="button" onClick={() => pick(p.key)}
+              className={`rounded-lg px-3 py-1.5 text-[12px] font-black transition-colors ${preset === p.key ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-white shadow-sm' : 'text-amber-800 hover:bg-white'}`}>
+              {p.label}
+            </button>
+          ))}
+        </div>
+        <label className="flex items-center gap-1.5 text-[12px] font-bold text-slate-500">Saved from
+          <input type="date" value={from} max={to || data?.today} min={data?.firstDay ?? undefined}
+            onChange={e => { setFrom(e.target.value); setPreset(''); }}
+            className="rounded-lg ring-1 ring-slate-200 px-2 py-1.5 text-[12.5px] text-slate-800" />
+        </label>
+        <label className="flex items-center gap-1.5 text-[12px] font-bold text-slate-500">to
+          <input type="date" value={to} min={from || data?.firstDay || undefined} max={data?.today}
+            onChange={e => { setTo(e.target.value); setPreset(''); }}
+            className="rounded-lg ring-1 ring-slate-200 px-2 py-1.5 text-[12.5px] text-slate-800" />
+        </label>
+        <select value={photo} onChange={e => setPhoto(e.target.value)}
+          className="rounded-lg ring-1 ring-slate-200 px-2.5 py-1.5 text-[12.5px] font-semibold text-slate-700 bg-white">
+          <option value="">Photo: any</option>
+          <option value="yes">With photo</option>
+          <option value="no">Without photo</option>
+        </select>
+        <label className="ml-auto flex items-center gap-2 rounded-lg ring-1 ring-slate-200 px-2.5 py-1.5 min-w-[16rem]">
+          <Search className="w-4 h-4 text-slate-400" />
+          <input value={text} onChange={e => setText(e.target.value)} placeholder="Name, code, department…"
+            className="flex-1 text-[12.5px] outline-none bg-transparent" />
+        </label>
+      </div>
+
+      {error && <p className="rounded-xl bg-rose-50 ring-1 ring-rose-200 px-4 py-3 text-sm font-semibold text-rose-700">{error}</p>}
+
+      {c && (
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+          <Tile icon={IdCard} tone="border-l-amber-400 text-amber-600 bg-amber-50" label="Cards saved" value={c.cards} />
+          <Tile icon={Camera} tone="border-l-teal-500 text-teal-600 bg-teal-50" label="With photo" value={c.withPhoto} />
+          <Tile icon={CameraOff} tone="border-l-rose-500 text-rose-600 bg-rose-50" label="Photo missing" value={c.withoutPhoto} />
+          <Tile icon={Droplet} tone="border-l-slate-400 text-slate-600 bg-slate-100" label="Blood group given" value={c.withBloodGroup} />
+          <Tile icon={Phone} tone="border-l-slate-400 text-slate-600 bg-slate-100" label="Emergency no. given" value={c.withEmergency} />
+        </div>
+      )}
+
+      {!data && loading ? (
+        <div className="py-20 text-center"><Loader2 className="w-7 h-7 animate-spin mx-auto text-amber-500" /></div>
+      ) : data && data.rows.length === 0 ? (
+        <div className="rounded-2xl bg-white ring-1 ring-slate-200 px-6 py-14 text-center">
+          <Users className="w-9 h-9 mx-auto text-amber-500" />
+          <p className="mt-3 text-[15px] font-black text-slate-800">No cards match</p>
+          <p className="mt-1 text-[13px] text-slate-500">Cards appear here once people add their photo or details under profile menu › Identity Card.</p>
+        </div>
+      ) : data && (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3">
+            {data.rows.map(r => <Person key={r.id} r={r} onOpen={() => setOpen(r)} />)}
+          </div>
+          {data.limited && <p className="text-center text-[12px] text-slate-500">Showing the newest {data.rows.length}. Narrow the dates or search to see the rest.</p>}
+        </>
+      )}
+
+      {open && <CardModal row={open} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+
+function Tile({ icon: Icon, tone, label, value }: { icon: typeof IdCard; tone: string; label: string; value: number }) {
+  const [edge, ...icon] = tone.split(' ');
+  return (
+    <div className={`rounded-2xl bg-white ring-1 ring-slate-200 border-l-4 ${edge} px-4 py-3.5`}>
+      <div className="flex items-center gap-2">
+        <span className={`w-8 h-8 rounded-lg flex items-center justify-center ${icon.join(' ')}`}><Icon className="w-4 h-4" /></span>
+        <p className="text-[11.5px] font-bold uppercase tracking-wide text-slate-500 leading-tight">{label}</p>
+      </div>
+      <p className="mt-2 text-[28px] font-black text-slate-900 leading-none tabular-nums">{value.toLocaleString('en-IN')}</p>
+    </div>
+  );
+}
+
+function Person({ r, onOpen }: { r: Row; onOpen: () => void }) {
+  const role = [r.department, r.designation].filter(Boolean).join(' · ');
+  return (
+    <div className="rounded-2xl bg-white ring-1 ring-slate-200 p-3.5 flex gap-3 hover:shadow-md transition-shadow">
+      <span className="w-[4.2rem] h-[5.4rem] rounded-lg bg-slate-100 ring-1 ring-slate-200 overflow-hidden flex-shrink-0 flex items-center justify-center">
+        {r.thumb ? <img src={r.thumb} alt="" className="w-full h-full object-cover" /> : <CameraOff className="w-5 h-5 text-slate-300" />}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-[14px] font-black text-slate-900 truncate">{r.name}</p>
+        <p className="text-[11.5px] font-bold text-amber-700">{r.employeeCode}</p>
+        <p className="text-[11.5px] text-slate-500 truncate">{role || '—'}</p>
+        <div className="mt-1.5 flex flex-wrap gap-1">
+          {r.bloodGroup && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10.5px] font-black text-rose-700">{r.bloodGroup}</span>}
+          {!r.hasPhoto && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-bold text-slate-500">No photo</span>}
+          {r.emergencyMobile && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-bold text-slate-600">Emergency no. ✓</span>}
+        </div>
+        <div className="mt-1.5 flex items-center gap-2">
+          <span className="text-[10.5px] text-slate-400">Saved {when(r.updatedAt)}</span>
+          <button type="button" onClick={onOpen}
+            className="ml-auto rounded-lg bg-amber-500 hover:bg-amber-600 px-2.5 py-1 text-[11.5px] font-black text-white">View card</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CardModal({ row, onClose }: { row: Row; onClose: () => void }) {
+  const [sides, setSides] = useState<{ front: HTMLCanvasElement; back: HTMLCanvasElement } | null>(null);
+  const [err, setErr] = useState('');
+
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      try {
+        const r = await apiFetch(`${API}/people/${row.id}/`);
+        const card: Card = await r.json();
+        if (!r.ok) throw new Error((card as unknown as { error?: string }).error || 'Could not load this card.');
+        const [photo, logo, qrUrl] = await Promise.all([
+          card.photo ? loadImage(card.photo) : Promise.resolve(null), loadImage('/logo.png'),
+          QRCode.toDataURL(qrText(card), { margin: 1, width: 300, errorCorrectionLevel: 'M' }).catch(() => ''),
+        ]);
+        const qr = qrUrl ? await loadImage(qrUrl) : null;
+        if (live) setSides({ front: drawFront(card, photo, logo), back: drawBack(card, qr) });
+      } catch (e) {
+        if (live) setErr(e instanceof Error ? e.message : 'Could not load this card.');
+      }
+    })();
+    return () => { live = false; };
+  }, [row.id]);
+
+  const download = () => {
+    if (!sides) return;
+    const gap = 60;
+    const out = document.createElement('canvas');
+    out.width = W * 2 + gap * 3; out.height = H + gap * 2;
+    const ctx = out.getContext('2d')!;
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, out.width, out.height);
+    ctx.drawImage(sides.front, gap, gap);
+    ctx.drawImage(sides.back, W + gap * 2, gap);
+    out.toBlob(b => {
+      if (!b) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(b);
+      a.download = `ID-Card-${row.employeeCode}.png`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }, 'image/png');
+  };
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onClick={onClose} />
+      <div className="ih-pop-in relative w-full max-w-3xl max-h-[92vh] overflow-y-auto rounded-2xl bg-white shadow-2xl ring-1 ring-slate-200">
+        <div className="sticky top-0 z-10 flex items-center gap-3 px-5 py-4 bg-gradient-to-r from-amber-100 via-amber-50 to-orange-50 border-b border-amber-100">
+          <IdCard className="w-5 h-5 text-amber-600" />
+          <div className="min-w-0">
+            <p className="text-[16px] font-black text-slate-900 truncate">{row.name}</p>
+            <p className="text-[12px] font-semibold text-amber-800/80">{row.employeeCode} · saved {when(row.updatedAt)}</p>
+          </div>
+          <button type="button" onClick={download} disabled={!sides}
+            className="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-4 py-2 text-[13px] font-black text-white shadow-sm disabled:opacity-50">
+            <Download className="w-4 h-4" />Download
+          </button>
+          <button type="button" onClick={onClose} title="Close" className="w-9 h-9 rounded-lg hover:bg-white/70 flex items-center justify-center text-slate-500"><X className="w-5 h-5" /></button>
+        </div>
+        <div className="p-5">
+          {err ? <p className="text-center text-rose-700 font-semibold">{err}</p> : (
+            <div className="grid grid-cols-2 gap-4">
+              {(['front', 'back'] as const).map(side => (
+                <figure key={side} className="text-center">
+                  {sides ? <img src={sides[side].toDataURL('image/png')} alt={`${side} of the card`} className="w-full rounded-xl shadow-lg ring-1 ring-slate-200" />
+                    : <div className="aspect-[54/86] rounded-xl bg-slate-100 animate-pulse" />}
+                  <figcaption className="mt-2 text-[11.5px] font-bold uppercase tracking-wide text-slate-400">{side}</figcaption>
+                </figure>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -38,7 +38,7 @@ import { useScrollRailHidden } from './scrollRailStore';
 
 /* Views the shell can highlight. 'home' plus every tool id, plus a couple of
    sub-views that live under a parent tool (approvals sits under letters). */
-export type ShellView = QuickAccessId | 'home' | 'offer-approvals' | 'apis-tree' | 'policies' | 'apis-wall' | 'talent-match' | 'ctc-calculator' | 'npd-tracker' | 'manpower-plan' | 'sign-ins' | 'nominations' | 'insurance' | 'attendance' | 'manpower' | 'chat' | 'admin-console';
+export type ShellView = QuickAccessId | 'home' | 'offer-approvals' | 'apis-tree' | 'policies' | 'apis-wall' | 'talent-match' | 'ctc-calculator' | 'npd-tracker' | 'manpower-plan' | 'sign-ins' | 'nominations' | 'identity-cards' | 'insurance' | 'attendance' | 'manpower' | 'chat' | 'admin-console';
 
 interface Props {
   active: ShellView;
@@ -770,6 +770,18 @@ export function IntranetShell({ active, onNavigate, children, subNav, title, sub
                              : 'text-amber-50/80 hover:bg-white/10 hover:text-white'}`}>
                 <Award className="w-3.5 h-3.5" />Nominations
               </button>
+
+              {/* Everybody's saved ID card. A superadmin always; anyone else
+                  only when granted "Identity Cards" in Admin Console. */}
+              {canOpen('identity-cards') && (
+                <button onClick={() => go('identity-cards')} title="Identity Cards — every saved employee ID card"
+                  className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[12px] font-bold transition-all
+                             ${active === 'identity-cards'
+                               ? 'bg-white/10 text-amber-300 ring-1 ring-amber-500/30'
+                               : 'text-amber-50/80 hover:bg-white/10 hover:text-white'}`}>
+                  <IdCard className="w-3.5 h-3.5" />Identity Cards
+                </button>
+              )}
 
               {canOpen('insurance') && (
                 <button onClick={() => go('insurance')} title="Medical Insurance — health cover, cards and claims"

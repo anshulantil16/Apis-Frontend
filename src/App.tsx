@@ -33,6 +33,7 @@ const NpdTrackerPage = lazy(() => import('./features/npd').then(m => ({ default:
 const ManpowerPlanPage = lazy(() => import('./features/manpowerplan').then(m => ({ default: m.ManpowerPlanPage })));
 const ManpowerPage = lazy(() => import('./features/manpower').then(m => ({ default: m.ManpowerPage })));
 const NominationsPage = lazy(() => import('./features/nominations').then(m => ({ default: m.NominationsPage })));
+const IdentityCardsPage = lazy(() => import('./features/idcards').then(m => ({ default: m.IdentityCardsPage })));
 const SignInsPage = lazy(() => import('./features/portal/SignInsPage').then(m => ({ default: m.SignInsPage })));
 const ChatPage = lazy(() => import('./features/chat').then(m => ({ default: m.ChatPage })));
 const InsurancePage = lazy(() => import('./features/insurance').then(m => ({ default: m.InsurancePage })));
@@ -51,7 +52,7 @@ import { pushRecentTool, type QuickAccessId } from './features/home/IntranetHome
 import { PortalGate } from './features/portal/PortalGate';
 import type { PortalUser } from './features/portal/session';
 
-type AppView = 'home' | 'extractor' | 'performance' | 'appraisal' | 'goal-setting' | 'eom' | 'pms' | 'offer-letters' | 'offer-approvals' | 'tada' | 'salesiq' | 'helpdesk' | 'apis-tree' | 'policies' | 'apis-wall' | 'talent-match' | 'ctc-calculator' | 'npd-tracker' | 'manpower-plan' | 'sign-ins' | 'nominations' | 'insurance' | 'attendance' | 'manpower' | 'chat' | 'admin-console';
+type AppView = 'home' | 'extractor' | 'performance' | 'appraisal' | 'goal-setting' | 'eom' | 'pms' | 'offer-letters' | 'offer-approvals' | 'tada' | 'salesiq' | 'helpdesk' | 'apis-tree' | 'policies' | 'apis-wall' | 'talent-match' | 'ctc-calculator' | 'npd-tracker' | 'manpower-plan' | 'sign-ins' | 'nominations' | 'identity-cards' | 'insurance' | 'attendance' | 'manpower' | 'chat' | 'admin-console';
 
 /* Header caption per view. The shell renders the sidebar and header for every
    screen, so tools never draw their own top-level chrome. */
@@ -78,6 +79,7 @@ const VIEW_META: Record<AppView, { title: string; subtitle: string }> = {
   'manpower-plan':   { title: 'Manpower Planning',     subtitle: 'Sanctioned headcount and requests' },
   'sign-ins':        { title: 'Sign-ins',             subtitle: 'Who signs in to the intranet' },
   'nominations':     { title: 'Nominations',          subtitle: 'Nominate colleagues for our values' },
+  'identity-cards':  { title: 'Identity Cards',       subtitle: 'Every saved employee ID card' },
   'insurance':       { title: 'Medical Insurance',   subtitle: 'Health cover & claims' },
   'attendance':      { title: 'Attendance',          subtitle: 'Live from Pocket HRMS' },
   'manpower':        { title: 'Plant Manpower',      subtitle: 'The plants\' daily register' },
@@ -269,6 +271,8 @@ function Workspace({ session }: { session: { user: PortalUser; signOut: () => vo
         <ManpowerPage />
       ) : view === 'nominations' ? (
         <NominationsPage />
+      ) : view === 'identity-cards' ? (
+        <IdentityCardsPage />
       ) : view === 'sign-ins' ? (
         <SignInsPage />
       ) : view === 'insurance' ? (

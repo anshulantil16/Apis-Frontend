@@ -1,0 +1,1 @@
+export { IdentityCardsPage } from './IdentityCardsPage';
