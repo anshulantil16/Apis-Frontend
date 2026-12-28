@@ -12,12 +12,11 @@
  * into what looks like a department under strength, and the fix is in HRMS. */
 import { Fragment, useMemo, useState } from 'react';
 import {
-  ChevronDown, ChevronRight, ClipboardList, Download, Pencil,
-  RefreshCw, TrendingUp, UserPlus, Users,
+  ChevronDown, ChevronRight, Download, Pencil, RefreshCw,
 } from 'lucide-react';
 import { saveBudgetLine } from './api';
 import type { DeptRow, Me, Overview, SubDeptLine } from './api';
-import { Banner, Card, Chip, Empty, Gauge, HUE, PlanBar, Tile } from './ui';
+import { Banner, Card, Chip, Empty, Gauge, Hero, HUE, PlanBar, Stack } from './ui';
 
 type Sort = 'gap' | 'sanctioned' | 'name';
 
@@ -41,23 +40,50 @@ export default function OverviewScreen({ data, me, onRefresh, onReload, busy, on
     () => Math.max(1, ...data.departments.map((d) => Math.max(d.effective, d.actual))),
     [data.departments]);
 
+  /* The five signed columns, folded into the three groups a plant talks in.
+     Summed over the rows on screen, so it is of the scope like everything
+     else here and never of the plant. */
+  const composition = useMemo(() => {
+    const z = { onRoll: 0, contract: 0, upcoming: 0 };
+    for (const d of data.departments) {
+      z.onRoll += d.onRoll.staff + d.onRoll.worker;
+      z.contract += d.onRoll.contractWorker + d.onRoll.contractStaff;
+      z.upcoming += d.onRoll.upcomingStaff;
+    }
+    return z;
+  }, [data.departments]);
+
   const fillRate = data.totals.sanctioned + data.totals.approvedExtra > 0
     ? Math.round((100 * data.totals.actual) / (data.totals.sanctioned + data.totals.approvedExtra))
     : null;
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-3">
-        <Tile icon={ClipboardList} label={`Sanctioned ${data.fy}`} value={data.totals.sanctioned}
-          hint="as signed by the HODs" tone="border-l-slate-400" />
-        <Tile icon={TrendingUp} label="Approved extra" value={data.totals.approvedExtra}
-          hint="requests live today" tone="border-l-violet-500" />
-        <Tile icon={Users} label="On the roll today" value={data.totals.actual}
-          hint={data.headcount.source === 'api' ? 'from the punch feed' : 'from the directory'}
-          tone="border-l-teal-600" />
-        <Tile icon={UserPlus} label="Room to hire" value={data.totals.vacancies}
-          hint="sanctioned + approved − actual" tone="border-l-amber-500" />
-      </div>
+      {/* One band instead of four tiles. The question this screen exists to
+          answer is "are we under our number or over it", and four equal cards
+          in a row give it no more weight than the three figures that qualify
+          it. */}
+      <Hero
+        figure={data.totals.actual}
+        unit={`of ${data.totals.sanctioned + data.totals.approvedExtra} allowed`}
+        label={`On the roll today · ${data.fy}`}
+        tone={data.totals.vacancies < 0 ? HUE.rose : HUE.teal}
+        note={data.headcount.source === 'api'
+          ? 'Counted from the punch feed this morning, against the headcount the HODs signed '
+            + 'plus every approved request covering today.'
+          : 'Counted from the intranet directory — the punch feed could not be read, so most '
+            + 'contract workers are missing from this figure.'}
+        stats={[
+          { label: 'Sanctioned', value: data.totals.sanctioned, hint: 'as signed' },
+          { label: 'Approved extra', value: data.totals.approvedExtra, hint: 'live today' },
+          {
+            label: data.totals.vacancies < 0 ? 'Over the number' : 'Room to hire',
+            value: Math.abs(data.totals.vacancies),
+            hint: `across ${data.totals.departments} department${data.totals.departments === 1 ? '' : 's'}`,
+          },
+          { label: 'Pending', value: data.totals.pendingRequests, hint: 'people asked for' },
+        ]}
+      />
 
       {!data.scopeIsPlant && (
         <Banner kind="info">
@@ -200,6 +226,19 @@ export default function OverviewScreen({ data, me, onRefresh, onReload, busy, on
               {data.headcount.partial
                 ? 'Read this as a floor — the actual column is incomplete today.'
                 : `${data.totals.departments} departments, ${data.totals.pendingRequests} people asked for and not yet decided.`}
+            </p>
+          </Card>
+
+          <Card title="What the plan is made of"
+            subtitle="The signed headcount by the kind of person it is for.">
+            <Stack parts={[
+              { label: 'On roll', value: composition.onRoll, hue: HUE.teal },
+              { label: 'Contract', value: composition.contract, hue: HUE.violet },
+              { label: 'Upcoming', value: composition.upcoming, hue: HUE.amber },
+            ]} />
+            <p className="mt-3 text-[11px] text-slate-500 leading-relaxed">
+              Three groups, not the five columns on the sheet: a fifth colour cannot be drawn so
+              that everybody can tell it apart. Open a department for its own five figures.
             </p>
           </Card>
         </div>

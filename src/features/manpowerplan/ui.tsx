@@ -271,3 +271,133 @@ export function Empty({ children }: { children: ReactNode }) {
     </div>
   );
 }
+
+/* The headline band at the top of a screen: one figure that is the answer,
+ * with the figures that qualify it beside it.
+ *
+ * It exists because the Overview opened on a table of twenty departments and
+ * the first question anybody asks — "are we under our number or over it" —
+ * took a minute of reading to answer. The ground stays light: a dark slab in
+ * the middle of the shell's content area reads as a different product, which
+ * the Plant Manpower dashboard had to be rebuilt once to learn. */
+export function Hero({ figure, unit, label, note, tone = HUE.teal, stats, right }: {
+  figure: string | number; unit?: string; label: string; note?: string; tone?: string;
+  stats?: { label: string; value: string | number; hint?: string }[];
+  right?: ReactNode;
+}) {
+  return (
+    <section className="relative overflow-hidden rounded-2xl ring-1 ring-slate-200 bg-white">
+      {/* A hairline of the accent rather than a filled panel — it marks the
+          band without spending the one bold colour on the whole width. */}
+      <div className="absolute inset-x-0 top-0 h-[3px]" style={{ background: tone }} />
+      <div className="bg-gradient-to-br from-white via-white to-slate-50/80 px-5 pt-5 pb-4">
+        <div className="flex flex-wrap items-end gap-x-8 gap-y-4">
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500">
+              {label}
+            </p>
+            <p className="mt-1 flex items-baseline gap-1.5">
+              <span className="text-[44px] leading-none font-black tracking-tight text-slate-900
+                tabular-nums">{figure}</span>
+              {unit && <span className="text-[13px] font-bold text-slate-400">{unit}</span>}
+            </p>
+            {note && <p className="mt-1.5 text-[11.5px] text-slate-500 max-w-[46ch]">{note}</p>}
+          </div>
+          <div className="flex-1" />
+          {stats && stats.length > 0 && (
+            <dl className="flex flex-wrap gap-x-7 gap-y-3">
+              {stats.map((s) => (
+                <div key={s.label} className="min-w-[72px]">
+                  <dt className="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">
+                    {s.label}
+                  </dt>
+                  <dd className="text-[19px] font-black text-slate-800 tabular-nums leading-tight">
+                    {s.value}
+                  </dd>
+                  {s.hint && <dd className="text-[10.5px] text-slate-400">{s.hint}</dd>}
+                </div>
+              ))}
+            </dl>
+          )}
+          {right}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* One whole, split into parts that are each named and counted.
+ *
+ * **Three segments at most, and every one of them labelled.** The budget
+ * splits five ways on paper and five categorical hues cannot be drawn
+ * honestly: the validator fails a fifth (slate reads grey — chroma 0.041,
+ * under the floor), so the five columns are grouped into the three a plant
+ * actually talks in and the five-way figures stay in the table. Each segment
+ * prints its own number, which is also what makes amber legal here. */
+export function Stack({ parts, total }: {
+  parts: { label: string; value: number; hue: string }[]; total?: number;
+}) {
+  const sum = total ?? parts.reduce((n, p) => n + p.value, 0);
+  if (sum <= 0) return <Empty>Nothing is sanctioned here yet.</Empty>;
+  return (
+    <div>
+      <div className="flex h-3 rounded-full overflow-hidden bg-slate-100">
+        {parts.filter((p) => p.value > 0).map((p, i) => (
+          <div key={p.label} className={i ? 'border-l-2 border-white' : ''}
+            style={{ width: `${(p.value / sum) * 100}%`, background: p.hue }}
+            title={`${p.label}: ${p.value}`} />
+        ))}
+      </div>
+      <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5">
+        {parts.map((p) => (
+          <div key={p.label} className="flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: p.hue }} />
+            <dt className="text-[11.5px] text-slate-600">{p.label}</dt>
+            <dd className="text-[12px] font-black text-slate-900 tabular-nums">{p.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+/* A short series as columns, with the last one emphasised and every column
+ * readable on hover. Used for joiners per month, where the shape matters more
+ * than any one figure — and a month with nobody is a real zero, so it is
+ * drawn as a baseline tick rather than left out. */
+export function Spark({ data, hue = HUE.teal, suffix = '' }: {
+  data: { label: string; value: number }[]; hue?: string; suffix?: string;
+}) {
+  if (!data.length) return <Empty>Nothing to plot yet.</Empty>;
+  const max = Math.max(...data.map((d) => d.value), 1);
+  return (
+    <div>
+      <div className="flex items-end gap-[3px] h-24">
+        {data.map((d, i) => {
+          const last = i === data.length - 1;
+          return (
+            <div key={d.label} className="group relative flex-1 min-w-[6px] h-full flex items-end">
+              <div className="w-full rounded-t-[3px] transition-opacity group-hover:opacity-75"
+                style={{
+                  height: d.value ? `${Math.max(4, (d.value / max) * 100)}%` : '2px',
+                  background: d.value ? hue : '#cbd5e1',
+                  opacity: last ? 1 : 0.78,
+                }} />
+              <div className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2
+                mb-1 hidden group-hover:block whitespace-nowrap rounded-md bg-slate-900 px-2 py-1
+                text-[10.5px] font-semibold text-white shadow-lg z-10">
+                {d.label} · {d.value}{suffix}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-1 flex justify-between text-[10px] text-slate-400 tabular-nums">
+        <span>{data[0].label}</span>
+        <span className="font-bold text-slate-600">
+          {data[data.length - 1].label} · {data[data.length - 1].value}{suffix}
+        </span>
+      </div>
+    </div>
+  );
+}

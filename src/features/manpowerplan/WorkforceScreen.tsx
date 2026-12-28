@@ -14,7 +14,7 @@
  * was on. */
 import { useMemo, useState } from 'react';
 import {
-  AlarmClock, CalendarDays, CheckCircle2, Clock, DoorOpen, RefreshCw,
+  AlarmClock, CalendarDays, CheckCircle2, Clock, DoorOpen, Download, RefreshCw,
   Search, UserX, Users,
 } from 'lucide-react';
 import type { Me, WorkerRow, WorkforceBoard } from './api';
@@ -24,9 +24,16 @@ type Flag = 'present' | 'absent' | 'late' | 'onFloor';
 
 const PAGE = 150;
 
-export default function WorkforceScreen({ data, me, day, onDay, onSearch, search, busy, onRefresh }: {
+export default function WorkforceScreen({
+  data, me, day, onDay, onSearch, search, busy, onRefresh, onExport,
+}: {
   data: WorkforceBoard; me: Me; day: string; onDay: (d: string) => void;
   search: string; onSearch: (s: string) => void; busy: boolean; onRefresh: () => void;
+  /* Absent unless this person may export. The CSV asks the same two
+     questions the screen does — the server refuses a board of named people
+     without the people right, and leaves the punch columns out without the
+     attendance one. */
+  onExport?: () => void;
 }) {
   const [flag, setFlag] = useState<Flag | null>(null);
   const [shown, setShown] = useState(PAGE);
@@ -76,6 +83,13 @@ export default function WorkforceScreen({ data, me, day, onDay, onSearch, search
             px-2.5 py-2 text-[11.5px] font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50">
           <RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} />Refresh
         </button>
+        {onExport && (
+          <button type="button" onClick={onExport}
+            className="inline-flex items-center gap-1.5 rounded-lg ring-1 ring-slate-200
+              px-2.5 py-2 text-[11.5px] font-bold text-slate-600 hover:bg-slate-50">
+            <Download className="w-3.5 h-3.5" />CSV
+          </button>
+        )}
       </div>
 
       {data.partial && (

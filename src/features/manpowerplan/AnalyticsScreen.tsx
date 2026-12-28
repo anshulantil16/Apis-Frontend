@@ -6,7 +6,9 @@
  * and not a zero, a month with no requests is absent rather than plotted at
  * zero, and the funnel names every status even where the count is nil — a
  * quiet period and a broken screen must not look the same. */
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, Timer, Users } from 'lucide-react';
+import {
+  AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarX2, Hourglass, Timer, Users, Zap,
+} from 'lucide-react';
 import type { Analytics } from './api';
 import { Banner, BarRow, Card, Chip, Empty, HUE, since, Tile, Trend } from './ui';
 
@@ -32,6 +34,40 @@ export default function AnalyticsScreen({ data }: { data: Analytics }) {
           hint={data.endToEndHours != null ? 'average, end to end' : 'nothing decided yet'}
           tone="border-l-amber-500" />
       </div>
+
+      {/* The second row answers "what needs doing", which the first row does
+          not: people asked for is a size, and an expired approval or a
+          fortnight-old request is a job. */}
+      <div className="flex flex-wrap gap-3">
+        <Tile icon={Hourglass} label="Open over 2 weeks"
+          value={data.ageing.find((a) => a.slug === 'd14')?.count ?? 0}
+          hint="still waiting on a rung" tone="border-l-amber-500" />
+        <Tile icon={Zap} label="Marked urgent" value={data.urgentPending}
+          hint="open and flagged urgent" tone="border-l-rose-600" />
+        <Tile icon={CalendarX2} label="Approvals that ran out"
+          value={data.expired.requests}
+          hint={data.expired.people
+            ? `${data.expired.people} people never hired against them`
+            : 'none with people outstanding'}
+          tone="border-l-slate-400" />
+        <Tile icon={Timer} label="Approved to joined"
+          value={data.daysToFill != null ? `${data.daysToFill} d` : '—'}
+          hint={data.fillsMeasured
+            ? `over ${data.fillsMeasured} request${data.fillsMeasured === 1 ? '' : 's'}`
+            : 'nobody recorded as joined yet'}
+          tone="border-l-violet-500" />
+      </div>
+
+      {data.expired.requests > 0 && (
+        <Banner kind="warn">
+          {data.expired.requests} approved{' '}
+          {data.expired.requests === 1 ? 'request has' : 'requests have'} passed the date
+          {data.expired.requests === 1 ? ' it was' : ' they were'} needed to, with{' '}
+          {data.expired.people} of the approved people never recorded as joined. They are still
+          listed as Approved because expiry is a fact about today's date and not a status —
+          filter the Requests screen by "Ran out" to see them.
+        </Banner>
+      )}
 
       {data.headcountPartial && (
         <Banner kind="warn">
@@ -66,6 +102,37 @@ export default function AnalyticsScreen({ data }: { data: Analytics }) {
               <Chip key={f.status}>{f.label} · {f.count}</Chip>
             ))}
           </div>
+        </Card>
+
+        <Card title="How long the open ones have been open"
+          subtitle="In bands, not averaged: one request parked for six weeks beside nine decided the same day averages to nothing.">
+          {data.ageing.every((a) => a.count === 0) ? (
+            <Empty>Nothing is waiting on anybody in scope.</Empty>
+          ) : (
+            <div className="space-y-1">
+              {data.ageing.map((a) => (
+                <BarRow key={a.slug} label={a.label} value={a.count}
+                  max={Math.max(1, ...data.ageing.map((x) => x.count))}
+                  hue={a.slug === 'd14' ? HUE.rose : a.slug === 'd7' ? HUE.amber : HUE.teal} />
+              ))}
+            </div>
+          )}
+        </Card>
+
+        <Card title="Asked for, approved, joined"
+          subtitle="Where the people go between a request and a start date.">
+          <div className="space-y-1">
+            <BarRow label="Asked for" value={data.peopleAsked}
+              max={Math.max(1, data.peopleAsked)} hue={HUE.violet} suffix=" people" />
+            <BarRow label="Approved" value={data.peopleApproved}
+              max={Math.max(1, data.peopleAsked)} hue={HUE.teal} suffix=" people" />
+            <BarRow label="Actually joined" value={data.peopleJoined}
+              max={Math.max(1, data.peopleAsked)} hue={HUE.amber} suffix=" people" />
+          </div>
+          <p className="mt-3 text-[11px] text-slate-500 leading-relaxed">
+            The last bar is HR's own column and moves after approval. A gap between the middle
+            and the last one is hiring still to happen, not a figure that disagrees.
+          </p>
         </Card>
       </div>
 

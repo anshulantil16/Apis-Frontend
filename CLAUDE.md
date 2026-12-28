@@ -675,3 +675,50 @@ Other rules the screens keep:
   IST that returns yesterday for anything before 05:30.
 - Table rows that expand use a keyed `<Fragment>`, not `<>`: a bare fragment
   cannot carry a key and React then re-renders the wrong row on expand.
+- **Six screens now, not five.** People flow (`MovementScreen.tsx`) sits
+  behind the same `view_analytics` right as Analytics.
+
+### The plan opens on one figure, not four tiles
+
+`Hero` in `ui.tsx` replaced the four equal cards at the top of the Overview.
+The question that screen exists to answer is "are we under our number or over
+it", and four cards in a row gave it no more weight than the three figures
+that qualify it. The accent is a 3px hairline across the top, not a filled
+panel — light ground, same rule as everywhere else here.
+
+**`Stack` draws at most three segments and every one of them is labelled.**
+The signed budget splits five ways and five categorical hues cannot be drawn
+honestly: the validator FAILS a fifth — slate is chroma 0.041, under the floor,
+so it reads grey. The five columns are therefore grouped into On roll /
+Contract / Upcoming (teal, violet, amber: all checks pass, ΔE 21.0 worst
+adjacent under CVD), and the five-way figures stay in the sub-department
+table where they came from. Do not add a fourth segment to it.
+
+`Spark` is the short monthly series. **A month with nobody is a flat tick, not
+an omission** — a quiet month and a missing month must not look the same.
+
+### People flow says what it cannot know
+
+The screen carries two panels that are the product, not small print: there are
+**no leavers** (HRMS is asked for active people only and the portal holds no
+exit date, so an attrition figure would be invented), and the counts are of the
+**intranet directory**, which is the on-roll population — most contract workers
+have no account. Both panels stay.
+
+`monthLabel()` builds '2026-07' → 'Jul' from the string. **Never
+`new Date(month)`** — that parses as UTC midnight and in IST renders the month
+before.
+
+### Reminders, and a request that ran out
+
+`canRemind` on a row is the server's own answer, cooldown included, so the
+button is hidden rather than pressed and refused. **The confirmation sits
+outside the action block**: the button disappears the moment the reminder
+lands, and a confirmation that vanishes with it reads as nothing having
+happened.
+
+`expired` is approved **and** past the date it was needed to. It is still
+labelled Approved by the server, because expiry is a fact about today's date
+and not a status — the `ran out` chip is the only thing that stops it reading
+identically to a live approval. The Requests filters gained **Urgent** and
+**Ran out** alongside the five that were there.

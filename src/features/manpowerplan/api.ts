@@ -100,9 +100,15 @@ export interface Requisition {
   status: ReqStatus; statusLabel: string;
   stage: Role | ''; stageLabel: string;
   createdAt: string; closedAt: string | null; live: boolean;
+  /* Approved, but its period has passed. Not a status and deliberately not
+     one — expiry is a fact about today's date, so nothing has to come along
+     and change a column. An expired approval with people still unhired is
+     the one a department has to ask for again. */
+  expired: boolean;
+  filledAt: string | null; remindedAt: string | null;
   waitingHours: number | null;
   steps: Step[];
-  canAct?: boolean; canWithdraw?: boolean; canFill?: boolean;
+  canAct?: boolean; canWithdraw?: boolean; canFill?: boolean; canRemind?: boolean;
 }
 
 export interface RequisitionList {
@@ -110,6 +116,7 @@ export interface RequisitionList {
   kinds: { value: string; label: string }[];
   shifts: { value: string; label: string }[];
   priorities: { value: string; label: string }[];
+  remindCooldownHours: number;
   ladder: { role: Role; label: string }[];
 }
 
@@ -163,7 +170,34 @@ export interface Analytics {
   shortest: { code: string; name: string; gap: number; sanctioned: number; actual: number }[];
   over: { code: string; name: string; gap: number; sanctioned: number; actual: number }[];
   peopleAsked: number; peopleApproved: number; peopleJoined: number;
+  /* Bands, not an average: one request parked for six weeks beside nine
+     decided the same day averages to a sentence about nothing. */
+  ageing: { slug: string; label: string; count: number }[];
+  expired: { requests: number; people: number };
+  urgentPending: number;
+  daysToFill: number | null; fillsMeasured: number;
   headcountPartial: boolean;
+}
+
+/* Who joined and how long people stay.
+ *
+ * **`leaversKnown` is always false and the screen must say so.** HRMS is
+ * asked for active employees only and the portal holds no date of leaving
+ * anywhere, so an attrition figure would be invented from `updated_at` —
+ * i.e. from whenever HRMS last corrected somebody's designation. `basis` is
+ * `directory`, which is the on-roll population and not the floor: most
+ * contract workers have no intranet account. */
+export interface Movement {
+  basis: 'directory'; asOf: string;
+  months: { month: string; joiners: number }[];
+  bands: { slug: string; label: string; people: number }[];
+  people: number; noJoiningDate: number;
+  joinersInWindow: number; monthsCovered: number;
+  byDepartment: { id: number; code: string; name: string; joiners: number; people: number }[];
+  recent: { name: string; code: string; department: string; departmentId: number | null; date: string }[];
+  leaversKnown: boolean;
+  scopeIsPlant: boolean;
+  unmatched: { department: string; people: number }[];
 }
 
 export interface AccessRow {
@@ -213,6 +247,8 @@ export const getWorkforce = (q: string) =>
 
 export const getAnalytics = () => apiFetch(`${base}/analytics/`).then(body<Analytics>);
 
+export const getMovement = () => apiFetch(`${base}/movement/`).then(body<Movement>);
+
 export const getRequisitions = (q: string) =>
   apiFetch(`${base}/requisitions/${q}`).then(body<RequisitionList>);
 
@@ -230,6 +266,13 @@ export const withdrawRequisition = (id: number) =>
 
 export const fillRequisition = (id: number, filled: number) =>
   apiFetch(`${base}/requisitions/${id}/fill/`, json({ filled })).then(body<Requisition>);
+
+/* Nudge whoever is holding it. The server keeps a cooldown, so the button
+   this comes from is hidden rather than retried — `canRemind` on the row is
+   the same answer the endpoint would give. */
+export const remindRequisition = (id: number) =>
+  apiFetch(`${base}/requisitions/${id}/remind/`, { method: 'POST' })
+    .then(body<{ ok: boolean; reminded: string[]; requisition: Requisition }>);
 
 export const getDepartments = () => apiFetch(`${base}/departments/`).then(body<Departments>);
 
@@ -267,7 +310,7 @@ export const searchPeople = (search: string) =>
 
 /* The export is a file, so it is fetched and saved rather than linked: a bare
    <a href> would carry no session header and come back a 401. */
-export async function downloadCsv(what: 'plan' | 'requests') {
+export async function downloadCsv(what: 'plan' | 'requests' | 'workforce') {
   const r = await apiFetch(`${base}/export/?what=${what}`);
   if (!r.ok) throw new Error('The export could not be prepared.');
   const blob = await r.blob();

@@ -16,25 +16,27 @@
  * Back button: the shell has no router, so this is the only way out. */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ArrowLeft, BarChart3, ClipboardList, LayoutDashboard, Loader2, Settings, Users,
+  ArrowLeft, BarChart3, ClipboardList, LayoutDashboard, Loader2, Settings,
+  TrendingUp, Users,
 } from 'lucide-react';
 import {
-  downloadCsv, getAccess, getAnalytics, getDepartments, getMe, getOverview,
+  downloadCsv, getAccess, getAnalytics, getDepartments, getMe, getMovement, getOverview,
   getRequisitions, getRoles, getWorkforce,
 } from './api';
 import type {
-  AccessList, Analytics, Departments, Me, Overview, RequisitionList, Right, Role, RoleRow,
-  WorkforceBoard,
+  AccessList, Analytics, Departments, Me, Movement, Overview, RequisitionList, Right, Role,
+  RoleRow, WorkforceBoard,
 } from './api';
 import { Banner, Chip, iso } from './ui';
 import OverviewScreen from './OverviewScreen';
 import WorkforceScreen from './WorkforceScreen';
 import RequestsScreen from './RequestsScreen';
 import AnalyticsScreen from './AnalyticsScreen';
+import MovementScreen from './MovementScreen';
 import SetupScreen from './SetupScreen';
 
-type Tab = 'plan' | 'workforce' | 'requests' | 'analytics' | 'setup';
-type Filter = 'all' | 'waiting' | 'mine' | 'pending' | 'approved';
+type Tab = 'plan' | 'workforce' | 'requests' | 'analytics' | 'movement' | 'setup';
+type Filter = 'all' | 'waiting' | 'mine' | 'pending' | 'approved' | 'urgent' | 'expired';
 
 interface TabDef {
   key: Tab; label: string;
@@ -47,12 +49,18 @@ const TABS: TabDef[] = [
   { key: 'requests', label: 'Requests', icon: ClipboardList, needs: 'view_plan' },
   { key: 'workforce', label: 'Workforce', icon: Users, needs: 'view_people' },
   { key: 'analytics', label: 'Analytics', icon: BarChart3, needs: 'view_analytics' },
+  { key: 'movement', label: 'People flow', icon: TrendingUp, needs: 'view_analytics' },
   { key: 'setup', label: 'Setup', icon: Settings, needs: null },
 ];
 
 const FILTER_QUERY: Record<Filter, string> = {
   all: '', waiting: '?waitingOnMe=1', mine: '?mine=1',
   pending: '?status=pending', approved: '?status=approved',
+  urgent: '?status=urgent',
+  /* Not a stored status: the server reads it off today's date against the
+     period the request covers, and counts only the ones with people still
+     unhired. */
+  expired: '?status=expired',
 };
 
 type Roles = {
@@ -71,6 +79,7 @@ export default function ManpowerPlanPage({ onBack }: { onBack: () => void }) {
   const [board, setBoard] = useState<WorkforceBoard | null>(null);
   const [requests, setRequests] = useState<RequisitionList | null>(null);
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
+  const [movement, setMovement] = useState<Movement | null>(null);
   const [departments, setDepartments] = useState<Departments | null>(null);
   const [roles, setRoles] = useState<Roles | null>(null);
   const [access, setAccess] = useState<AccessList | null>(null);
@@ -142,6 +151,7 @@ export default function ManpowerPlanPage({ onBack }: { onBack: () => void }) {
     else if (tab === 'workforce') loadBoard();
     else if (tab === 'requests') loadRequests();
     else if (tab === 'analytics') getAnalytics().then(setAnalytics).catch(fail);
+    else if (tab === 'movement') getMovement().then(setMovement).catch(fail);
     else if (tab === 'setup') loadSetup();
   }, [me, tab, loadPlan, loadBoard, loadRequests, loadSetup, fail]);
 
@@ -241,7 +251,9 @@ export default function ManpowerPlanPage({ onBack }: { onBack: () => void }) {
         ? (
           <WorkforceScreen data={board} me={me} day={day} onDay={setDay}
             search={search} onSearch={setSearch} busy={busy}
-            onRefresh={() => loadBoard(true)} />
+            onRefresh={() => loadBoard(true)}
+            onExport={me.rights.includes('export')
+              ? () => { downloadCsv('workforce').catch(fail); } : undefined} />
         ) : <Loading />)}
 
       {tab === 'requests' && (requests
@@ -255,6 +267,8 @@ export default function ManpowerPlanPage({ onBack }: { onBack: () => void }) {
         ) : <Loading />)}
 
       {tab === 'analytics' && (analytics ? <AnalyticsScreen data={analytics} /> : <Loading />)}
+
+      {tab === 'movement' && (movement ? <MovementScreen data={movement} /> : <Loading />)}
 
       {tab === 'setup' && (departments && roles && access
         ? (
