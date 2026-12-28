@@ -10,7 +10,7 @@
  * product. If you are adding a new tool, add it to QUICK_ACCESS/NAV_GROUPS in
  * IntranetHomeShared.tsx and render its body as `children` here.
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { portalFetch, type PortalUser } from '../portal/session';
 import { WelcomeToast, WelcomeNotification } from './WelcomeToast';
 import { WishNotifications, useMyWishes } from './wishes';
@@ -18,7 +18,7 @@ import { isWelcomePreview, markWelcomed } from './welcome';
 import {
   Search, Bell, ChevronDown, ChevronLeft, ChevronRight, Home as HomeIcon, Building2, Command, CornerDownLeft,
   HelpCircle, User, Network, ShieldCheck, HeartPulse, CalendarDays, Quote, X, LogOut, Crown, Images, Calculator, UserSearch, ClipboardList, BarChart3,
-  MessageSquare, Award,
+  MessageSquare, Award, IdCard,
   Users, UsersRound, Landmark, MapPin, Mail, Phone, CalendarClock, Gift, UserCheck, Stamp, Factory,
 } from 'lucide-react';
 import {
@@ -32,6 +32,8 @@ import { TodayPunch } from '../attendance/TodayPunch';
    screen into the shell bundle and undo its lazy load. */
 import { ChatToasts } from '../chat/ChatToasts';
 import { useChatAlerts } from '../chat/alerts';
+/* Lazy: it carries the QR code library, which nothing else in the shell needs. */
+const MyIdCard = lazy(() => import('./MyIdCard').then(m => ({ default: m.MyIdCard })));
 import { useScrollRailHidden } from './scrollRailStore';
 
 /* Views the shell can highlight. 'home' plus every tool id, plus a couple of
@@ -263,6 +265,7 @@ export function IntranetShell({ active, onNavigate, children, subNav, title, sub
                                 userName, onSignOut, isSuperadmin, allowedApps, user }: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [cardOpen, setCardOpen] = useState(false);
   /* A plain scrollbar on every page, but not on a tool's sign-in screen. */
   const hideScrollbar = useScrollRailHidden();
   const canOpen = (id: string) => isSuperadmin || !allowedApps || allowedApps.includes(id);
@@ -1065,6 +1068,12 @@ export function IntranetShell({ active, onNavigate, children, subNav, title, sub
                                    text-slate-600 hover:bg-amber-50 hover:text-amber-700 transition-colors">
                         <User className="w-4 h-4" /> My Profile
                       </button>
+                      <button onClick={() => { setMenuOpen(false); setCardOpen(true); }}
+                        className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-[13px] font-bold
+                                   text-slate-600 hover:bg-amber-50 hover:text-amber-700 transition-colors
+                                   border-t border-slate-100">
+                        <IdCard className="w-4 h-4" /> My Card
+                      </button>
                       {onSignOut && (
                         <button onClick={() => { setMenuOpen(false); onSignOut(); }}
                           className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-[13px] font-bold
@@ -1084,6 +1093,7 @@ export function IntranetShell({ active, onNavigate, children, subNav, title, sub
         <div className={`${hideScrollbar ? 'ih-scroll-clean' : 'ih-scroll-bar'} flex-1 min-h-0 overflow-y-auto overflow-x-hidden`}>{children}</div>
         {welcomeVisible && user && <WelcomeToast user={user} onClose={() => setWelcomeOpen(false)} />}
         {profileOpen && <MyProfileCard onClose={() => setProfileOpen(false)} />}
+        {cardOpen && <Suspense fallback={null}><MyIdCard onClose={() => setCardOpen(false)} /></Suspense>}
       </main>
 
       <ChatToasts toasts={chat.toasts} onDismiss={chat.dismiss}
