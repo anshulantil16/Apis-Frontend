@@ -178,9 +178,12 @@ function Workspace({ session }: { session: { user: PortalUser; signOut: () => vo
      they got here — a hidden sidebar entry is a courtesy, not a control. The
      server enforces the same rule on every request; this is what stops the
      screen from drawing something the API will then refuse. */
+  /* A superadmin opens everything, as the sidebar and the server both say.
+     Their saved session lists only the tools that existed when they signed
+     in, so a tool added since was refused here though the sidebar showed it. */
   const mayOpen = (v: AppView) =>
-    v === 'admin-console' ? session.user.is_superadmin
-    : session.user.allowed_apps.includes(v);
+    session.user.is_superadmin
+    || (v !== 'admin-console' && session.user.allowed_apps.includes(v));
 
   if (view !== 'home' && !mayOpen(view)) {
     return (
