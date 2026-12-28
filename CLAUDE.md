@@ -782,6 +782,27 @@ sweep up good news. Say what actually happened ("Reminder mailed to …",
 of tiles over a table and drawing that shape while it loads is the difference
 between waiting and wondering.
 
+### The roster panel says what it cannot name
+
+The department drawer carries "Who these people are" — the named roster behind
+the signed figure, from `GET /roster/` (`getRoster`). Three rules:
+
+- **It is fetched lazily, once, and only on the first drawer opened** by
+  somebody with `view_people`. It is four hundred rows of people and nobody
+  reading the twenty-row table needs them. A failed fetch renders **nothing**:
+  the drawer still answers the question it was opened for.
+- **`sheetLoaded` false prints an amber paragraph, not a smaller number.** The
+  signed workbook holds ~400 contract workers with no intranet account, so a
+  directory-only roster is a floor and the panel says so. Removing that
+  paragraph turns a missing data source into a department that looks staffed.
+- **`present === null` renders an em-dash and the feed caveat**, never 0 —
+  same rule as the actual column. Nobody is called absent on a feed that
+  could not be read.
+
+`allowed − named` is printed as a real gap: the difference between what was
+signed for and the people anybody can name today, which is the number that
+gets the workbook loaded.
+
 ### Reminders, and a request that ran out
 
 `canRemind` on a row is the server's own answer, cooldown included, so the

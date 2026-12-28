@@ -17,12 +17,12 @@
  * meant losing your place twice. The drawer keeps the table still, and
  * previous/next step through the filtered list so reading twenty departments
  * is twenty presses rather than forty. */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowUpRight, Download, LayoutGrid, Pencil, RefreshCw, Rows3, TriangleAlert, Users,
 } from 'lucide-react';
-import { saveBudgetLine } from './api';
-import type { DeptRow, Me, Overview, SubDeptLine } from './api';
+import { getRoster, saveBudgetLine } from './api';
+import type { DeptRow, Me, Overview, Roster, RosterDept, SubDeptLine } from './api';
 import {
   Banner, Card, Chip, Donut, Drawer, Empty, Gauge, Hero, HUE, MiniBar, Modal, Picker,
   PlanBar, SearchBox, Segmented, SortHead, Stack, Toggle, Toolbar, useSort,
@@ -48,6 +48,20 @@ export default function OverviewScreen({
   const [view, setView] = useState<View>('table');
   const { by, dir, onSort, sign } = useSort<Col>('gap');
   const mayEdit = me.rights.includes('manage_budget');
+  const maySeePeople = me.rights.includes('view_people');
+
+  /* The named roster, fetched once and only when somebody actually opens a
+     department — it is four hundred rows of people and nobody reading the
+     twenty-row table needs it. A failure is silent on purpose: the drawer
+     still answers the question it was opened for, and the names are an
+     addition to it rather than the point of it. */
+  const [roster, setRoster] = useState<Roster | null>(null);
+  const [rosterTried, setRosterTried] = useState(false);
+  useEffect(() => {
+    if (openId === null || rosterTried || !maySeePeople) return;
+    setRosterTried(true);
+    getRoster().then(setRoster).catch(() => setRoster(null));
+  }, [openId, rosterTried, maySeePeople]);
 
   /* A department whose signed columns do not add to its signed total. Worth
      isolating: it is a transcription job, and the only thing on this screen
@@ -331,6 +345,7 @@ export default function OverviewScreen({
       {open && (
         <DepartmentDrawer
           d={open} mayEdit={mayEdit} onReload={onReload} onClose={() => setOpenId(null)}
+          roster={roster} rosterPending={maySeePeople && !roster}
           onSeePeople={onSeePeople ? () => { onSeePeople(open); setOpenId(null); } : undefined}
           step={(n: number) => { const next = rows[index + n]; if (next) setOpenId(next.id); }}
           hasPrev={index > 0} hasNext={index >= 0 && index < rows.length - 1}
@@ -400,13 +415,16 @@ function DeptCard({ d, max, flagged, onOpen }: {
  * so stepping stays inside whatever the toolbar narrowed to. */
 function DepartmentDrawer({
   d, mayEdit, onReload, onClose, onSeePeople, step, hasPrev, hasNext, position,
+  roster, rosterPending,
 }: {
   d: DeptRow; mayEdit: boolean; onReload: () => void; onClose: () => void;
   onSeePeople?: () => void; step: (n: number) => void;
   hasPrev: boolean; hasNext: boolean; position: string;
+  roster: Roster | null; rosterPending: boolean;
 }) {
   const [editing, setEditing] = useState<SubDeptLine | null>(null);
   const columnMax = Math.max(1, ...d.subDepartments.map((s) => s.sanctioned));
+  const named = roster?.departments.find((r) => r.id === d.id) ?? null;
 
   return (
     <>
@@ -535,6 +553,8 @@ function DepartmentDrawer({
             </ul>
           )}
         </div>
+
+        <RosterPanel d={d} roster={roster} named={named} pending={rosterPending} />
       </Drawer>
 
       {editing && (
@@ -542,6 +562,114 @@ function DepartmentDrawer({
           onDone={() => { setEditing(null); onReload(); }} />
       )}
     </>
+  );
+}
+
+/* ───────── Who the number is actually made of ─────────
+ *
+ * The signed row says a sub-department is allowed nine contract workers; this
+ * says which nine and which of them swiped in. Two caveats are printed rather
+ * than hidden, and both are the product:
+ *
+ * - **`sheetLoaded` false means the signed workbook has not been loaded**, so
+ *   the names here are the intranet directory alone — the on-roll population,
+ *   missing most of the ~400 contract workers the budget covers. A short list
+ *   presented as the plant is the exact failure this panel exists to prevent.
+ * - **`punchFeedPartial` true means nobody may be called absent.** Every
+ *   `present` arrives as null and the panel says the feed could not be read,
+ *   rather than drawing a department that did not open.
+ *
+ * `allowed − named` is a real gap and is printed as one: it is the difference
+ * between what was signed for and the people anybody can name today. */
+function RosterPanel({ d, roster, named, pending }: {
+  d: DeptRow; roster: Roster | null; named: RosterDept | null; pending: boolean;
+}) {
+  if (pending && !roster) {
+    return (
+      <div className="rounded-xl ring-1 ring-slate-200 p-3">
+        <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400">
+          Who these people are
+        </p>
+        <p className="mt-2 text-[11.5px] text-slate-400">Reading the roster…</p>
+      </div>
+    );
+  }
+  if (!roster) return null;
+
+  const gap = d.sanctioned - (named?.named ?? 0);
+  return (
+    <div className="rounded-xl ring-1 ring-slate-200 p-3">
+      <div className="flex items-center gap-2">
+        <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400 flex-1">
+          Who these people are
+        </p>
+        {!roster.sheetLoaded && (
+          <Chip tone="bg-amber-50 text-amber-800 ring-amber-200">directory only</Chip>
+        )}
+      </div>
+
+      {!roster.sheetLoaded && (
+        <p className="mt-2 text-[11.5px] text-amber-800 leading-relaxed">
+          The signed workbook has not been loaded yet, so these names are the intranet
+          directory — the on-roll population. Most contract workers have no account, so
+          this list is a floor and not the plant.
+        </p>
+      )}
+      {roster.punchFeedPartial && (
+        <p className="mt-2 text-[11.5px] text-slate-500 leading-relaxed">
+          The punch feed could not be read, so who is on the floor today is not shown.
+        </p>
+      )}
+
+      {!named || named.named === 0 ? (
+        <p className="mt-2 text-[11.5px] text-slate-500">
+          Nobody on the roster is filed under {d.name} yet.
+        </p>
+      ) : (
+        <>
+          <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-lg bg-slate-50 py-1.5">
+              <p className="text-[15px] font-black tabular-nums text-slate-900">{d.sanctioned}</p>
+              <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                allowed</p>
+            </div>
+            <div className="rounded-lg bg-slate-50 py-1.5">
+              <p className="text-[15px] font-black tabular-nums text-slate-900">{named.named}</p>
+              <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                named</p>
+            </div>
+            <div className="rounded-lg bg-slate-50 py-1.5">
+              <p className="text-[15px] font-black tabular-nums text-slate-900">
+                {named.present === null ? '—' : named.present}
+              </p>
+              <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                swiped in</p>
+            </div>
+          </div>
+
+          <p className="mt-2 text-[11px] text-slate-500 tabular-nums">
+            {named.onRoll} on roll · {named.contract} contract
+            {named.noCode > 0 && ` · ${named.noCode} with no employee code`}
+            {gap > 0 && ` · ${gap} allowed but not named`}
+          </p>
+
+          <ul className="mt-2 space-y-1">
+            {named.subDepartments.map((s) => (
+              <li key={s.subDept || '—'}
+                className="flex items-center gap-2 text-[11.5px]">
+                <span className="truncate flex-1 text-slate-700">
+                  {s.subDept || 'Not filed under a sub-department'}
+                </span>
+                <span className="tabular-nums text-slate-500 shrink-0">
+                  {s.named} named
+                  {s.present !== null && ` · ${s.present} in`}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
   );
 }
 

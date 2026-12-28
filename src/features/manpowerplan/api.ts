@@ -220,6 +220,73 @@ export interface AccessList {
   me: Pick<Me, 'level' | 'levelLabel' | 'scope' | 'scopeLabel' | 'plantWide' | 'rights' | 'source'>;
 }
 
+/* The named roster: who the signed headcount is actually made of.
+
+   `/overview/` answers how many a department is *allowed*; this answers which
+   people those are. Two fields are the honest caveats and both must stay on
+   screen: `sheetLoaded` false means the roster is the intranet directory
+   alone, which is the on-roll population and misses most of the ~400 contract
+   workers in the signed budget; `punchFeedPartial` true means every `present`
+   is null and nobody may be called absent on the strength of it. */
+export interface RosterPerson {
+  code: string;
+  name: string;
+  designation: string;
+  roll: 'on' | 'off';
+  source: 'directory' | 'sheet' | 'manual';
+  nameConfirmed: boolean;
+  inDirectory: boolean;
+  inTime: string;
+  present: boolean | null;
+}
+
+export interface RosterSubDept {
+  subDept: string;
+  named: number;
+  onRoll: number;
+  contract: number;
+  present: number | null;
+  people: RosterPerson[];
+}
+
+export interface RosterDept {
+  id: number;
+  code: string;
+  name: string;
+  named: number;
+  onRoll: number;
+  contract: number;
+  present: number | null;
+  matchedDirectory: number;
+  unconfirmedNames: number;
+  noCode: number;
+  subDepartments: RosterSubDept[];
+}
+
+export interface RosterConflict {
+  code: string;
+  sheetName: string;
+  directoryName: string;
+  sheetDepartment: string;
+  directoryDepartment: string;
+}
+
+export interface Roster {
+  fy: string;
+  asOf: string | null;
+  today: string;
+  departments: RosterDept[];
+  totals: {
+    named: number; onRoll: number; contract: number; matchedDirectory: number;
+    unconfirmedNames: number; noCode: number; present: number | null;
+    departments: number;
+  };
+  punchFeedPartial: boolean;
+  sheetLoaded: boolean;
+  /* Administrators only — a data-quality list for whoever fixes HRMS. */
+  conflicts?: RosterConflict[];
+}
+
 const base = '/api/manpowerplan';
 
 async function body<T>(r: Response): Promise<T> {
@@ -273,6 +340,9 @@ export const fillRequisition = (id: number, filled: number) =>
 export const remindRequisition = (id: number) =>
   apiFetch(`${base}/requisitions/${id}/remind/`, { method: 'POST' })
     .then(body<{ ok: boolean; reminded: string[]; requisition: Requisition }>);
+
+export const getRoster = (refresh = false) =>
+  apiFetch(`${base}/roster/${refresh ? '?refresh=1' : ''}`).then(body<Roster>);
 
 export const getDepartments = () => apiFetch(`${base}/departments/`).then(body<Departments>);
 
