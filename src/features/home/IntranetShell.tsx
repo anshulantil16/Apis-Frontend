@@ -1072,7 +1072,7 @@ export function IntranetShell({ active, onNavigate, children, subNav, title, sub
                         className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-[13px] font-bold
                                    text-slate-600 hover:bg-amber-50 hover:text-amber-700 transition-colors
                                    border-t border-slate-100">
-                        <IdCard className="w-4 h-4" /> My Card
+                        <IdCard className="w-4 h-4" /> Identity Card
                       </button>
                       {onSignOut && (
                         <button onClick={() => { setMenuOpen(false); onSignOut(); }}

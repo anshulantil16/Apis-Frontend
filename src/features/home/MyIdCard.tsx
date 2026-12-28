@@ -1,4 +1,4 @@
-/* My Card - the signed-in person's own employee ID card, front and back.
+/* Identity Card - the signed-in person's own employee ID card, front and back.
 
    Opened from the profile menu (IntranetShell). Reads /api/idcard/me/; the
    server answers only for the caller, never for an employee code.
@@ -129,7 +129,7 @@ export function MyIdCard({ onClose }: { onClose: () => void }) {
         <div className="sticky top-0 z-10 flex items-center gap-3 px-5 py-4 bg-gradient-to-r from-amber-100 via-amber-50 to-orange-50 border-b border-amber-100">
           <span className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center shadow-sm"><IdCard className="w-5 h-5" /></span>
           <div>
-            <p className="text-[17px] font-black text-slate-900 leading-tight">My Card</p>
+            <p className="text-[17px] font-black text-slate-900 leading-tight">Identity Card</p>
             <p className="text-[12px] font-semibold text-amber-800/80">Your employee ID card, front and back</p>
           </div>
           <button type="button" onClick={download} disabled={!sides}
