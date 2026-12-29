@@ -196,6 +196,7 @@ function Editor({ api, pid, onChanged, onDone, onPickAnother }: {
         <section className="rounded-xl ring-1 ring-slate-200 p-4">
           <p className="text-[13px] font-black text-slate-800">ID card photo</p>
           <p className="mt-0.5 text-[11.5px] text-slate-500">Passport-size, face to the camera, plain background. It is cropped to fit.</p>
+          <p className="mt-1.5 inline-flex items-center rounded-md bg-amber-50 ring-1 ring-amber-300 px-2 py-0.5 text-[11.5px] font-black text-amber-800">Note: only passport-size photo</p>
           <div className="mt-3 flex items-center gap-3">
             <span className="w-16 h-20 rounded-md bg-slate-100 ring-1 ring-slate-200 overflow-hidden flex-shrink-0">
               {card.photo && <img src={card.photo} alt="" className="w-full h-full object-cover" />}

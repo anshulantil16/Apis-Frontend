@@ -8,18 +8,27 @@
    to announce is a mistake about which month. */
 import { useCallback, useEffect, useState } from 'react';
 import {
-  CalendarClock, Check, Loader2, Lock, Megaphone, Pencil, Trash2, TriangleAlert, Users,
+  CalendarClock, Check, Loader2, Lock, Megaphone, Pencil, Plus, Trash2, TriangleAlert, Users,
 } from 'lucide-react';
 
-import { announceMonth, getCycles, resetCycle, saveCycle } from './api';
+import { announceMonth, getCycles, inPeriod, periodOr, resetCycle, saveCycle } from './api';
 import type { CycleRow } from './api';
 import { Modal, Skeleton } from './ui';
 
 const day = (s: string | null) =>
   (s ? new Date(`${s}T00:00:00`).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '');
 
+/** The row the dialog opens on for a brand-new round. `month: ''` is what
+ *  makes it ask for one; everything else is empty. */
+const BLANK: CycleRow = {
+  month: '', monthLabel: '', title: '', opensOn: null, closesOn: null,
+  isOpen: true, whyShut: '', exists: false, announced: false,
+  announcedAt: null, announcedBy: '', nominations: 0,
+};
+
 export function SetupScreen() {
   const [rows, setRows] = useState<CycleRow[] | null>(null);
+  const [live, setLive] = useState('');
   const [error, setError] = useState('');
   const [editing, setEditing] = useState<CycleRow | null>(null);
   const [asking, setAsking] = useState<CycleRow | null>(null);
@@ -27,10 +36,13 @@ export function SetupScreen() {
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
+  /* A blank row the dates dialog opens on. `month: ''` is the flag that
+     makes it ask for one -- a new round needs a key nothing else has. */
+  const [adding, setAdding] = useState(false);
 
   const load = useCallback(() => {
     getCycles()
-      .then(d => { setRows(d.cycles); setError(''); })
+      .then(d => { setRows(d.cycles); setLive(d.currentRound); setError(''); })
       .catch(e => setError(e instanceof Error ? e.message : 'Could not load the cycles.'));
   }, []);
   useEffect(load, [load]);
@@ -40,8 +52,8 @@ export function SetupScreen() {
     try {
       await announceMonth(c.month, on);
       setNote(on
-        ? `${c.monthLabel} results are now visible to every employee.`
-        : `${c.monthLabel} results are private again — only the results grant can read them.`);
+        ? `${periodOr(c.monthLabel, 'The')} results are now visible to every employee.`
+        : `${periodOr(c.monthLabel, 'The')} results are private again — only the results grant can read them.`);
       setAsking(null);
       load();
     } catch (e) {
@@ -56,7 +68,7 @@ export function SetupScreen() {
     setBusy(true); setError('');
     try {
       const r = await resetCycle(wiping.month, typed);
-      setNote(`Deleted ${r.deleted} nominations from ${r.people} colleagues in ${wiping.monthLabel}. `
+      setNote(`Deleted ${r.deleted} nominations from ${r.people} colleagues${inPeriod(wiping.monthLabel)}. `
               + 'The cycle and its dates are untouched.');
       setWiping(null); setTyped('');
       load();
@@ -70,13 +82,24 @@ export function SetupScreen() {
   return (
     <div className="space-y-5">
       <div className="rounded-2xl bg-white/90 backdrop-blur ring-1 ring-slate-200 px-5 py-4">
-        <p className="text-[15px] font-black text-slate-900">Nomination cycles</p>
-        <p className="mt-0.5 text-[12.5px] text-slate-500 max-w-3xl leading-relaxed">
-          Each month is its own cycle. Set the last date and nobody can nominate after it —
-          the server refuses, so a tab left open overnight cannot slip one through.
-          <span className="font-bold text-slate-700"> A month with no dates stays open all month</span>,
-          which is how it behaves until you set one.
-        </p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[15px] font-black text-slate-900">Rounds</p>
+            <p className="mt-0.5 text-[12.5px] text-slate-500 max-w-3xl leading-relaxed">
+              A round is open from its opening date to its last date, and the last date is the one
+              that counts — the server refuses afterwards, so a tab left open overnight cannot slip
+              one through. A round can run past the end of its month: nominations opened in December
+              and closing on 5 January stay one round.
+              <span className="font-bold text-slate-700"> Give each round a name</span> — that name
+              is what every employee sees, and with none set the page simply says nothing.
+            </p>
+          </div>
+          <button type="button" onClick={() => setAdding(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500
+                       px-4 py-2.5 text-[13px] font-black text-white shadow-md flex-shrink-0">
+            <Plus className="w-4 h-4" />Start a new round
+          </button>
+        </div>
       </div>
 
       {note && (
@@ -92,8 +115,16 @@ export function SetupScreen() {
           <div key={c.month}
             className="rounded-2xl bg-white ring-1 ring-slate-200 px-5 py-4 flex flex-wrap items-center gap-4 hover-lift">
             <div className="min-w-[11rem]">
-              <p className="text-[15px] font-black text-slate-900">{c.monthLabel}</p>
-              {c.title && <p className="text-[12px] text-slate-500">{c.title}</p>}
+              <p className={`text-[15px] font-black ${c.title ? 'text-slate-900' : 'text-slate-400 italic'}`}>
+                {c.title || 'Not named yet'}
+              </p>
+              <p className="text-[12px] text-slate-500 tabular-nums">
+                {c.month}
+                {c.month === live && (
+                  <span className="ml-1.5 rounded-full bg-teal-100 px-1.5 py-0.5 text-[10px] font-black
+                                   uppercase tracking-wide text-teal-700">Live now</span>
+                )}
+              </p>
             </div>
 
             <div className="flex items-center gap-2 text-[12px]">
@@ -161,7 +192,7 @@ export function SetupScreen() {
       </div>
 
       <Modal open={!!wiping} onClose={() => { setWiping(null); setTyped(''); }}
-        title={`Reset ${wiping?.monthLabel ?? ''}?`}
+        title={`Reset ${periodOr(wiping?.monthLabel, 'this round')}?`}
         art={<span className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
                <Trash2 className="w-6 h-6" /></span>}
         footer={
@@ -183,7 +214,7 @@ export function SetupScreen() {
             <TriangleAlert className="w-5 h-5 text-rose-600 flex-shrink-0 mt-0.5" />
             <p className="text-[13px] text-rose-900 leading-relaxed">
               <span className="font-black">
-                Every one of the {wiping?.nominations.toLocaleString('en-IN')} nominations in {wiping?.monthLabel} will
+                Every one of the {wiping?.nominations.toLocaleString('en-IN')} nominations{inPeriod(wiping?.monthLabel)} will
                 be deleted.
               </span>{' '}
               This cannot be undone. Everyone who had sent theirs will be able to send again.
@@ -209,8 +240,14 @@ export function SetupScreen() {
       <DatesModal row={editing} onClose={() => setEditing(null)}
         onSaved={() => { setEditing(null); load(); }} onError={setError} />
 
+      {/* Starting a round is the same dialog with the key left to be typed. */}
+      <DatesModal row={adding ? BLANK : null} onClose={() => setAdding(false)}
+        onSaved={() => { setAdding(false); load(); }} onError={setError} />
+
       <Modal open={!!asking} onClose={() => setAsking(null)}
-        title={asking?.announced ? `Take back ${asking.monthLabel}?` : `Announce ${asking?.monthLabel ?? ''}?`}
+        title={asking?.announced
+          ? `Take back ${periodOr(asking.monthLabel, 'this round')}?`
+          : `Announce ${periodOr(asking?.monthLabel, 'this round')}?`}
         art={<span className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white
                               flex items-center justify-center shadow-lg"><Megaphone className="w-6 h-6" /></span>}
         footer={
@@ -230,14 +267,14 @@ export function SetupScreen() {
         }>
         {asking && (asking.announced ? (
           <p className="text-[14px] text-slate-700 leading-relaxed">
-            The {asking.monthLabel} results will go back to being visible only to people with the
-            <span className="font-bold"> Nominations — results</span> grant. Anyone who has already seen
+            The results{inPeriod(asking.monthLabel)} will go back to being visible only to people with the
+            <span className="font-bold"> UPLIFT Stars — results</span> grant. Anyone who has already seen
             them has seen them; this only closes the page.
           </p>
         ) : (
           <div className="space-y-3 text-[14px] text-slate-700 leading-relaxed">
             <p>
-              Every signed-in employee will be able to open the {asking.monthLabel} results —
+              Every signed-in employee will be able to open the results{inPeriod(asking.monthLabel)} —
               the winner of each value, who was nominated and how many times.
             </p>
             <p className="rounded-xl bg-amber-50 ring-1 ring-amber-200 px-4 py-3 text-[13px] text-amber-900">
@@ -262,38 +299,46 @@ function DatesModal({ row, onClose, onSaved, onError }: {
   const [title, setTitle] = useState('');
   const [opens, setOpens] = useState('');
   const [closes, setCloses] = useState('');
+  const [month, setMonth] = useState('');
   const [busy, setBusy] = useState(false);
+  /* A round already in the list keeps its key; a new one is asked for it,
+     because the key is what every nomination is stored against. */
+  const isNew = !!row && !row.month;
 
   useEffect(() => {
     if (!row) return;
     setTitle(row.title ?? '');
     setOpens(row.opensOn ?? '');
     setCloses(row.closesOn ?? '');
+    setMonth(row.month ?? '');
   }, [row]);
 
+  const key = isNew ? month : (row?.month ?? '');
+
   const save = async () => {
-    if (!row) return;
+    if (!row || !key) return;
     setBusy(true);
     try {
-      await saveCycle({ month: row.month, title, opensOn: opens || null, closesOn: closes || null });
+      await saveCycle({ month: key, title, opensOn: opens || null, closesOn: closes || null });
       onSaved();
     } catch (e) {
-      onError(e instanceof Error ? e.message : 'Could not save the cycle.');
+      onError(e instanceof Error ? e.message : 'Could not save the round.');
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <Modal open={!!row} onClose={onClose} title={`${row?.monthLabel ?? ''} — the window`}
-      subtitle="Leave a date empty for no bound on that side. Both empty means open all month."
+    <Modal open={!!row} onClose={onClose}
+      title={isNew ? 'Start a new round' : `${periodOr(row?.monthLabel, row?.month ?? '')} — the window`}
+      subtitle="Name the round and set its dates. Leave a date empty for no bound on that side."
       footer={
         <div className="flex gap-2 justify-end">
           <button type="button" onClick={onClose}
             className="rounded-xl bg-white ring-1 ring-slate-300 px-4 py-2 text-[13px] font-black text-slate-700">
             Cancel
           </button>
-          <button type="button" onClick={() => void save()} disabled={busy}
+          <button type="button" onClick={() => void save()} disabled={busy || !key}
             className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500
                        px-4 py-2 text-[13px] font-black text-white disabled:opacity-50">
             {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}Save
@@ -301,11 +346,26 @@ function DatesModal({ row, onClose, onSaved, onError }: {
         </div>
       }>
       <div className="space-y-4">
+        {isNew && (
+          <label className="block">
+            <span className="text-[12px] font-black uppercase tracking-wide text-slate-500">Round key</span>
+            <input type="month" value={month} onChange={e => setMonth(e.target.value)} id="cycle-month"
+              className="mt-1.5 w-full rounded-xl ring-1 ring-slate-300 focus:ring-amber-400 px-3 py-2.5 text-[13px] outline-none" />
+            <span className="mt-1 block text-[12px] text-slate-500 leading-relaxed">
+              Nothing anybody sees — it is how the round is filed, and it has to be one no other
+              round uses. The month you expect it to start in is the obvious choice.
+            </span>
+          </label>
+        )}
         <label className="block">
-          <span className="text-[12px] font-black uppercase tracking-wide text-slate-500">Name (optional)</span>
+          <span className="text-[12px] font-black uppercase tracking-wide text-slate-500">Name</span>
           <input value={title} onChange={e => setTitle(e.target.value)} id="cycle-title"
-            placeholder="e.g. December values drive"
+            placeholder="e.g. APIS UPLIFT Stars 2026"
             className="mt-1.5 w-full rounded-xl ring-1 ring-slate-300 focus:ring-amber-400 px-3 py-2.5 text-[13px] outline-none" />
+          <span className="mt-1 block text-[12px] text-slate-500 leading-relaxed">
+            What every employee sees. Leave it empty and the page names no period at all —
+            it never falls back to the calendar month.
+          </span>
         </label>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <label className="block">

@@ -825,7 +825,69 @@ and not a status — the `ran out` chip is the only thing that stops it reading
 identically to a live approval. The Requests filters gained **Urgent** and
 **Ran out** alongside the five that were there.
 
-## Nominations (`src/features/nominations/`)
+## APIS UPLIFT Stars (`src/features/nominations/`)
+
+**The product is called APIS UPLIFT Stars.** Every string a user reads says
+so -- the sidebar ("UPLIFT Stars"), the hero, `App.tsx`'s title. The folder,
+the view id `'nominations'`, the API base and the AppKey value stay as they
+are: each is paired with a backend identifier that cannot move without
+rewriting live grants. Same rule as Help Desk / `roompulse`.
+
+### Never print a calendar month
+
+`form.monthLabel` is the **round's own name** and is `''` until a super admin
+sets one. It is never "December 2026" -- that shipped, in the hero, the tab,
+the form heading and six sentences, and it told every employee this was a
+monthly thing when it is a company-wide round somebody opens and closes.
+
+So **do not interpolate `monthLabel` into prose.** `api.ts` exports
+`forPeriod()`, `inPeriod()` and `periodOr()`; every sentence carrying the
+name goes through one of them and reads correctly with nothing there. A
+heading appends `· {name}` only when there is one.
+
+`daysLeft()` counts to **`cycle.closesOn`**, never to the end of the calendar
+month. It did the latter once and on 29 December rendered "2 days left"
+directly above "Last date to nominate: 03 January 2027" -- two numbers for
+one deadline, one of them invented. It parses the date field by field, never
+`new Date('YYYY-MM-DD')`, which is UTC midnight and in IST the day before.
+
+### Setup starts the next round
+
+"Start a new round" opens the same dates dialog with the key left to be
+typed (`BLANK.month === ''` is the flag). The key is `YYYY-MM`, it is never
+shown to an employee, and it only has to be one no other round uses --
+`POST cycles/` has always accepted any month, including future ones; there
+was simply no button, so once a round was announced there was no way to
+begin another. The row carrying `currentRound` is marked **Live now**.
+
+The Name field is the one that matters and the dialog says so: it is what
+every employee sees, and empty means the page names no period at all.
+
+### The plan's four, and where each lives
+
+Up to **ten** colleagues (`form.max`, mirrored not hard-coded), a **reason**
+box on every card, a **resolution** panel below the deck, and the **Sales /
+Head Office / Plant Stars** board on Results beside the value winners.
+
+- The reason and the resolution are **both optional** and both say so. A
+  locked card shows a reason only if there is one, rather than an empty box.
+- **Both appear in the confirm dialog** before the one-way door. Sending is
+  once, so a typo in a sentence about a colleague is as unfixable as a wrong
+  name, and the dialog that lists the names lists the words too.
+- The resolution panel sits **apart from the deck**, in its own colour: it
+  is about the person filling the form, not about a colleague. It says the
+  March gift is decided from these and does not pretend the tool tracks
+  whether anybody kept one.
+- `StarsBoard` draws its three cards in **one hue**, not three. They are
+  three answers to the same question and three colours would imply a
+  ranking between the offices. Which group somebody is in is decided on the
+  server from their employee code — nothing here works it out.
+
+**Reasons and resolutions never reach an employee reading an announced
+round**: they are absent from the payload, like `by`. `ResultRow.by` carries
+the reason, so it is gone with it; `data.resolutions` is empty.
+
+### The shape of it
 
 Sidebar entry right under Sign-ins, shown to **everybody** (no `canOpen`);
 App.tsx's `mayOpen` lets `'nominations'` through for the same reason. Three
@@ -865,14 +927,6 @@ Those eight gradients are **decorative identity, not a data encoding**: no
 figure is read off one, so the chart-palette rules elsewhere in this file
 deliberately do not apply to them. The charts on these screens (the value bars,
 the participation bars) are single-hue and print their own number beside them.
-
-### The picker can be browsed, not only searched
-
-A search box with nothing typed into it is what makes a directory of 664
-people feel empty, and most people cannot spell the name of a colleague two
-plants away. `PickerModal` puts the departments down the side from
-`GET /departments/` and lists everybody in one on a press; the search still
-needs two letters, because that is the server's rule for an unscoped search.
 
 ### Motion comes from the shared vocabulary
 

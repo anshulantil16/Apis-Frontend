@@ -1,4 +1,4 @@
-/* Nominations - the server's shapes and the four calls that fetch them.
+/* APIS UPLIFT Stars - the server's shapes and the calls that fetch them.
 
    The rules (2 to 6 colleagues, 1 to 4 values each, never yourself) are the
    server's and arrive on the form answer. Nothing here hard-codes them: they
@@ -8,6 +8,21 @@ import { apiFetch } from '../portal/session';
 import { apiBase } from '../../apiBase';
 
 const API = `${apiBase()}/api/nominations`;
+
+/* ── What to call this round ──────────────────────────────────────────────
+   `monthLabel` is the cycle's OWN name and is '' until a super admin sets
+   one. It is **never** a calendar month: this is a company-wide exercise
+   somebody opens and closes, not something that happens every December, and
+   printing "December 2026" across the page said the opposite. See
+   `period_label` in the backend, which is the one place it is decided.
+
+   So every sentence carrying it has to read correctly with nothing there,
+   which is what these three are for. Do not interpolate `monthLabel`
+   directly into prose. */
+export const forPeriod = (l?: string) => (l ? ` for ${l}` : '');
+export const inPeriod = (l?: string) => (l ? ` in ${l}` : '');
+/** For a heading: the round's name, or a neutral word when it has none. */
+export const periodOr = (l: string | undefined, fallback: string) => (l || fallback);
 
 export interface Value { key: string; letter: string; name: string; meaning: string; in_uplift: boolean }
 export interface Person {
@@ -22,7 +37,10 @@ export interface CycleBlock {
 export interface Form {
   month: string; monthLabel: string; values: Value[];
   min: number; max: number; maxValues: number;
-  nominations: { person: Person; values: string[] }[];
+  maxReason: number; maxResolution: number;
+  nominations: { person: Person; values: string[]; reason: string }[];
+  /** This person's own promise for the year ahead. '' if they took none. */
+  resolution: string;
   savedAt: string | null; me: Person;
   /* True once this employee has sent their set. Sending is once a month, so
      the form goes read-only and the server refuses a second PUT. */
@@ -37,11 +55,20 @@ export interface Form {
 export interface ResultRow {
   person: Person; count: number; values: Record<string, number>;
   /* Absent entirely on the announced public view — see ResultData.withBy. */
-  by?: { name: string; employeeCode: string; department: string; values: string[] }[];
+  by?: { name: string; employeeCode: string; department: string; values: string[]; reason: string }[];
 }
 export interface Winner {
   value: Value; top: number; tied: boolean;
   people: { person: Person; count: number }[];
+}
+/** Sales / Head Office / Plant, grouped by employee code on the server. */
+export interface Star {
+  group: { key: string; name: string };
+  top: number; tied: boolean; nominated: number;
+  people: { person: Person; count: number }[];
+}
+export interface Resolution {
+  name: string; employeeCode: string; department: string; text: string;
 }
 export interface ResultData {
   month: string; monthLabel: string; months: { key: string; label: string }[];
@@ -49,6 +76,9 @@ export interface ResultData {
   counts: { nominators: number; nominees: number; nominations: number };
   valueTotals: Record<string, number>;
   winners: Winner[];
+  stars: Star[];
+  /* Personal promises, so they ride with `by`: empty on the public view. */
+  resolutions: Resolution[];
   /* False on the public, announced view: the counts are the announcement and
      who nominated whom is not, so `by` is absent from every row — dropped on
      the server, not hidden here. */
@@ -60,13 +90,16 @@ export interface CycleRow extends CycleBlock {
   month: string; monthLabel: string; nominations: number;
 }
 export interface PartDept { department: string; people: number; nominated: number; share: number }
-export interface Pick { person: Person; values: string[] }
+export interface Pick { person: Person; values: string[]; reason: string }
 export interface PartPerson extends Person {
-  submitted: boolean; sentAt: string | null; picks: Pick[];
+  submitted: boolean; sentAt: string | null; picks: Pick[]; resolution: string;
 }
 export interface PartData {
   month: string; monthLabel: string; months: { key: string; label: string }[];
-  counts: { eligible: number; nominated: number; yetToNominate: number; noEmail: number; share: number };
+  counts: {
+    eligible: number; nominated: number; yetToNominate: number;
+    noEmail: number; resolutions: number; share: number;
+  };
   departments: PartDept[];
   /* Everybody who can take part, submitted or not, each carrying what they
      sent. The screen filters this list rather than re-asking, so a search
@@ -90,11 +123,14 @@ async function body<T>(res: Response, fallback: string): Promise<T> {
 export const getForm = () =>
   apiFetch(`${API}/me/`).then(r => body<Form>(r, 'Could not load the nominations'));
 
-export const saveForm = (rows: { id: number; values: string[] }[]) =>
+export const saveForm = (
+  rows: { id: number; values: string[]; reason: string }[],
+  resolution: string,
+) =>
   apiFetch(`${API}/me/`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ nominations: rows }),
+    body: JSON.stringify({ nominations: rows, resolution }),
   }).then(r => body<Form>(r, 'Could not save your nominations'));
 
 /* The whole directory in one call. The picker filters it in the browser:
@@ -122,7 +158,7 @@ export async function downloadResults(month: string) {
 
 export const getCycles = () =>
   apiFetch(`${API}/cycles/`).then(r =>
-    body<{ cycles: CycleRow[]; thisMonth: string }>(r, 'Could not load the cycles'));
+    body<{ cycles: CycleRow[]; thisMonth: string; currentRound: string }>(r, 'Could not load the cycles'));
 
 export const saveCycle = (c: { month: string; title: string; opensOn: string | null; closesOn: string | null }) =>
   apiFetch(`${API}/cycles/`, {

@@ -36,10 +36,21 @@ const TABS: { key: Tab; label: string; icon: React.ReactNode; shown: (f: Form) =
 /* Days left in the month, which is the deadline the whole activity runs to.
    Built from the 'YYYY-MM' string and local dates - never `new Date(month)`,
    which parses as UTC midnight and in IST lands in the month before. */
-function daysLeft(month: string) {
-  const y = Number(month.slice(0, 4)), m = Number(month.slice(5, 7));
-  if (!y || !m) return null;
-  const end = new Date(y, m, 0);               // day 0 of next month = last of this
+/** Days until the round actually closes, or null if it has no closing date.
+ *
+ *  **It counts to `cycle.closesOn`, never to the end of the calendar
+ *  month.** It did the latter once, and on 29 December it read "2 days
+ *  left" directly above "Last date to nominate: 03 January 2027" -- two
+ *  numbers for one deadline, one of them invented. A round is open until a
+ *  super admin says it shuts and the end of December means nothing to it.
+ *
+ *  The date is parsed field by field, never `new Date('YYYY-MM-DD')`, which
+ *  parses as UTC midnight and in IST is the day before. */
+function daysLeft(closesOn: string | null) {
+  if (!closesOn) return null;
+  const y = Number(closesOn.slice(0, 4)), m = Number(closesOn.slice(5, 7)), d = Number(closesOn.slice(8, 10));
+  if (!y || !m || !d) return null;
+  const end = new Date(y, m - 1, d);
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const diff = Math.round((end.getTime() - today.getTime()) / 86400000);
@@ -60,7 +71,7 @@ export function NominationsPage() {
   }, []);
 
   const tabs = form ? TABS.filter(t => t.shown(form)) : [];
-  const left = form ? daysLeft(form.month) : null;
+  const left = form ? daysLeft(form.cycle.closesOn) : null;
 
   return (
     <div className="relative p-4 sm:p-6 space-y-5 max-w-[1500px] mx-auto">
@@ -91,7 +102,7 @@ export function NominationsPage() {
             <h1 className="text-[26px] sm:text-[30px] font-black leading-tight
                            bg-gradient-to-r from-amber-600 via-orange-500 to-amber-600 bg-[length:200%_auto]
                            bg-clip-text text-transparent animate-gradient">
-              Nominations{form ? ` · ${form.monthLabel}` : ''}
+              APIS UPLIFT Stars{form?.monthLabel ? ` · ${form.monthLabel}` : ''}
             </h1>
             <p className="mt-0.5 text-[13.5px] font-semibold text-amber-900/80">
               Tell us who lives our values. Pick {form ? `${form.min} to ${form.max}` : '2 to 6'} colleagues
@@ -126,7 +137,7 @@ export function NominationsPage() {
       {!form && !error && (
         <>
           <p className="flex items-center justify-center gap-2 py-6 text-[13px] font-semibold text-slate-500">
-            <Loader2 className="w-4 h-4 animate-spin text-amber-500" />Opening this month's nominations…
+            <Loader2 className="w-4 h-4 animate-spin text-amber-500" />Opening UPLIFT Stars…
           </p>
           <Skeleton rows={3} />
         </>
