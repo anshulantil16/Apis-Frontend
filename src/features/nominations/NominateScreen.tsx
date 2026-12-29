@@ -14,7 +14,7 @@ import {
 
 import { forPeriod, getEveryone, saveForm } from './api';
 import type { Form, Person, ResolutionState, Value } from './api';
-import { artFor, Avatar, Confetti, Modal, Ring, ValueIcon } from './ui';
+import { artFor, Avatar, Confetti, Modal, Ring, ValueIcon, ValueScene } from './ui';
 
 interface Row { uid: number; person: Person; values: string[]; reason: string }
 
@@ -118,8 +118,6 @@ export function NominateScreen({ form, onSaved, onStepTwo }: {
         </div>
       ) : null}
 
-      <ValueGallery values={form.values} />
-
       <div className="flex flex-wrap items-center gap-4 rounded-2xl bg-white/90 backdrop-blur ring-1 ring-slate-200 px-5 py-4">
         <Ring done={rows.length} need={form.min} max={form.max} />
         <div className="min-w-0">
@@ -138,6 +136,9 @@ export function NominateScreen({ form, onSaved, onStepTwo }: {
           <Users className="w-4 h-4 text-amber-600" />{rows.length} chosen
         </span>
       </div>
+
+      {/* The "Your nominations" bar first, then the values, then the colleague cards. */}
+      <ValueGallery values={form.values} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4 stagger">
         {rows.map(r => (
@@ -404,19 +405,7 @@ function ValueGallery({ values }: { values: Value[] }) {
         art={open ? <ValueIcon v={open} size="lg" /> : undefined}
         subtitle={open ? (open.in_uplift ? `“${open.letter}” in UPLIFT` : 'One of the two values beside UPLIFT') : ''}>
         {open && (
-          <div className="space-y-4">
-            <div className={`rounded-2xl ring-1 ${artFor(open.key).soft} px-5 py-6 text-center`}>
-              <span className="inline-block animate-pop"><ValueIcon v={open} size="xl" /></span>
-              <p className="mt-3 text-[17px] font-black text-slate-900 leading-snug max-w-md mx-auto">
-                {open.meaning}
-              </p>
-            </div>
-            <p className="text-[13px] text-slate-600 leading-relaxed">
-              Tick {open.name} for a colleague when this is the thing you would say about them first. You can
-              tick several values for the same person — up to four — so pick the ones that really fit rather
-              than all of them.
-            </p>
-          </div>
+          <ValueScene v={open} />
         )}
       </Modal>
     </>
