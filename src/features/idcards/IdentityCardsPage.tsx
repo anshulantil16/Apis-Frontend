@@ -13,13 +13,14 @@
    employee sees and downloads the same PNG. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Download, FileText, Hourglass, IdCard, Loader2, RefreshCw, Search, Users, X,
+  Download, FileText, Hourglass, IdCard, Loader2, Pencil, Plus, RefreshCw, Search, Users, X,
 } from 'lucide-react';
 
 import { apiFetch } from '../portal/session';
 import { apiBase } from '../../apiBase';
 import { H, W, loadImage, type Card } from '../home/idCardDraw';
 import { buildCardsPdf, renderCard } from './idCardPdf';
+import { CardEditor } from './CardEditor';
 
 const API = `${apiBase()}/api/idcard`;
 
@@ -58,6 +59,8 @@ export function IdentityCardsPage() {
   const [open, setOpen] = useState<Row | null>(null);
   const [saving, setSaving] = useState(false);
   const [pdfDone, setPdfDone] = useState<[number, number] | null>(null);
+  // HR's card editor: undefined = closed, null = pick somebody new, a number = that person.
+  const [editing, setEditing] = useState<number | null | undefined>(undefined);
   const asked = useRef(0);
 
   useEffect(() => { const t = window.setTimeout(() => setQ(text.trim()), 350); return () => window.clearTimeout(t); }, [text]);
@@ -147,9 +150,14 @@ export function IdentityCardsPage() {
           <h1 className="text-[22px] font-black text-slate-900 leading-tight">Identity Cards</h1>
           <p className="text-[13px] font-semibold text-amber-900/80">Every employee ID card saved on the intranet, with its photo and details.</p>
         </div>
+        <button type="button" onClick={() => setEditing(null)}
+          title="Make an ID card for an employee: photo and details"
+          className="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 px-3.5 py-2 text-[12.5px] font-black text-white shadow-sm">
+          <Plus className="w-3.5 h-3.5" />Create ID card
+        </button>
         <button type="button" onClick={() => void downloadPdf()} disabled={!!pdfDone || !data || data.rows.length === 0}
           title="Print-ready PDF: 8 cards a sheet at real size, fronts then backs"
-          className="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-3.5 py-2 text-[12.5px] font-black text-white shadow-sm disabled:opacity-50">
+          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-3.5 py-2 text-[12.5px] font-black text-white shadow-sm disabled:opacity-50">
           {pdfDone ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileText className="w-3.5 h-3.5" />}
           {pdfDone ? `Building PDF… ${pdfDone[0]}/${pdfDone[1]}` : `Download PDF${data ? ` (${data.rows.length.toLocaleString('en-IN')})` : ''}`}
         </button>
@@ -218,7 +226,11 @@ export function IdentityCardsPage() {
         </>
       )}
 
-      {open && <CardModal row={open} onClose={() => setOpen(null)} />}
+      {open && <CardModal row={open} onClose={() => setOpen(null)} onEdit={() => { setEditing(open.id); setOpen(null); }} />}
+      {editing !== undefined && (
+        <CardEditor api={API} personId={editing}
+          onClose={changed => { setEditing(undefined); if (changed) void load(); }} />
+      )}
     </div>
   );
 }
@@ -260,7 +272,7 @@ function Person({ r, onOpen }: { r: Row; onOpen: () => void }) {
   );
 }
 
-function CardModal({ row, onClose }: { row: Row; onClose: () => void }) {
+function CardModal({ row, onClose, onEdit }: { row: Row; onClose: () => void; onEdit: () => void }) {
   const [sides, setSides] = useState<{ front: HTMLCanvasElement; back: HTMLCanvasElement } | null>(null);
   const [err, setErr] = useState('');
 
@@ -315,8 +327,12 @@ function CardModal({ row, onClose }: { row: Row; onClose: () => void }) {
             <p className="text-[16px] font-black text-slate-900 truncate">{row.name}</p>
             <p className="text-[12px] font-semibold text-amber-800/80">{row.employeeCode} · saved {when(row.updatedAt)}</p>
           </div>
+          <button type="button" onClick={onEdit} title="Change this person's photo or details"
+            className="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-white ring-1 ring-amber-300 px-3.5 py-2 text-[13px] font-black text-amber-800 hover:bg-amber-50">
+            <Pencil className="w-4 h-4" />Edit
+          </button>
           <button type="button" onClick={download} disabled={!sides}
-            className="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-4 py-2 text-[13px] font-black text-white shadow-sm disabled:opacity-50">
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-4 py-2 text-[13px] font-black text-white shadow-sm disabled:opacity-50">
             <Download className="w-4 h-4" />Download
           </button>
           <button type="button" onClick={onClose} title="Close" className="w-9 h-9 rounded-lg hover:bg-white/70 flex items-center justify-center text-slate-500"><X className="w-5 h-5" /></button>
