@@ -134,3 +134,17 @@ export const announceMonth = (month: string, announce: boolean) =>
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ month, announce }),
   }).then(r => body<CycleRow>(r, 'Could not change the announcement'));
+
+export const clearPerson = (month: string, personId: number) =>
+  apiFetch(`${API}/cycles/clear/`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ month, personId }),
+  }).then(r => body<{ cleared: number; person: Person; month: string }>(r, 'Could not clear that submission'));
+
+/* `confirm` must be the literal word RESET — the server checks it too, and
+   it is the only thing in front of a deletion that cannot be undone. */
+export const resetCycle = (month: string, confirm: string) =>
+  apiFetch(`${API}/cycles/reset/`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ month, confirm }),
+  }).then(r => body<{ deleted: number; people: number; month: string }>(r, 'Could not reset the month'));

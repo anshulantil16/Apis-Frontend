@@ -134,7 +134,7 @@ export function NominationsPage() {
 
       {form && tab === 'mine' && <NominateScreen form={form} onSaved={setForm} />}
       {form && tab === 'results' && (form.canSeeResults || form.resultsPublic) && <ResultsScreen month={form.month} />}
-      {form && tab === 'participation' && form.canSeeResults && <ParticipationScreen month={form.month} values={form.values} />}
+      {form && tab === 'participation' && form.canSeeResults && <ParticipationScreen month={form.month} values={form.values} canManage={form.canManage} />}
       {form && tab === 'setup' && form.canManage && <SetupScreen />}
     </div>
   );

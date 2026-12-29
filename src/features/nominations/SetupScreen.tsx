@@ -7,9 +7,11 @@
    who will be able to see what, and can be taken back — the commonest reason
    to announce is a mistake about which month. */
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarClock, Check, Loader2, Lock, Megaphone, Pencil, Users } from 'lucide-react';
+import {
+  CalendarClock, Check, Loader2, Lock, Megaphone, Pencil, Trash2, TriangleAlert, Users,
+} from 'lucide-react';
 
-import { announceMonth, getCycles, saveCycle } from './api';
+import { announceMonth, getCycles, resetCycle, saveCycle } from './api';
 import type { CycleRow } from './api';
 import { Modal, Skeleton } from './ui';
 
@@ -21,6 +23,8 @@ export function SetupScreen() {
   const [error, setError] = useState('');
   const [editing, setEditing] = useState<CycleRow | null>(null);
   const [asking, setAsking] = useState<CycleRow | null>(null);
+  const [wiping, setWiping] = useState<CycleRow | null>(null);
+  const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
 
@@ -42,6 +46,22 @@ export function SetupScreen() {
       load();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not change the announcement.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const wipe = async () => {
+    if (!wiping) return;
+    setBusy(true); setError('');
+    try {
+      const r = await resetCycle(wiping.month, typed);
+      setNote(`Deleted ${r.deleted} nominations from ${r.people} colleagues in ${wiping.monthLabel}. `
+              + 'The cycle and its dates are untouched.');
+      setWiping(null); setTyped('');
+      load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not reset the month.');
     } finally {
       setBusy(false);
     }
@@ -108,6 +128,14 @@ export function SetupScreen() {
                            text-[12px] font-black text-slate-700 hover:bg-slate-50">
                 <Pencil className="w-3.5 h-3.5" />Dates
               </button>
+              <button type="button" onClick={() => { setWiping(c); setTyped(''); }}
+                disabled={busy || !c.nominations || c.announced}
+                title={c.announced ? 'Take the announcement back first'
+                  : c.nominations ? 'Delete every nomination in this month' : 'Nothing to delete'}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white ring-1 ring-rose-300 px-3 py-1.5
+                           text-[12px] font-black text-rose-700 hover:bg-rose-50 disabled:opacity-40">
+                <Trash2 className="w-3.5 h-3.5" />Reset
+              </button>
               <button type="button" onClick={() => setAsking(c)} disabled={busy}
                 className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-[12px] font-black disabled:opacity-50
                             ${c.announced ? 'bg-white ring-1 ring-slate-300 text-slate-700 hover:bg-slate-50'
@@ -116,6 +144,12 @@ export function SetupScreen() {
               </button>
             </div>
 
+            {c.announced && (
+              <p className="w-full text-[11.5px] font-semibold text-amber-700">
+                Announced, so nominations in this month cannot be cleared or reset — take the
+                announcement back first.
+              </p>
+            )}
             {c.announced && c.announcedBy && (
               <p className="w-full text-[11.5px] text-slate-400">
                 Announced by {c.announcedBy}
@@ -125,6 +159,52 @@ export function SetupScreen() {
           </div>
         ))}
       </div>
+
+      <Modal open={!!wiping} onClose={() => { setWiping(null); setTyped(''); }}
+        title={`Reset ${wiping?.monthLabel ?? ''}?`}
+        art={<span className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
+               <Trash2 className="w-6 h-6" /></span>}
+        footer={
+          <div className="flex gap-2 justify-end">
+            <button type="button" onClick={() => { setWiping(null); setTyped(''); }}
+              className="rounded-xl bg-white ring-1 ring-slate-300 px-4 py-2 text-[13px] font-black text-slate-700">
+              Cancel
+            </button>
+            <button type="button" onClick={() => void wipe()} disabled={busy || typed !== 'RESET'}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-[13px] font-black
+                         text-white disabled:opacity-40">
+              {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+              Delete them all
+            </button>
+          </div>
+        }>
+        <div className="space-y-4">
+          <div className="rounded-xl bg-rose-50 ring-1 ring-rose-200 px-4 py-3 flex items-start gap-3">
+            <TriangleAlert className="w-5 h-5 text-rose-600 flex-shrink-0 mt-0.5" />
+            <p className="text-[13px] text-rose-900 leading-relaxed">
+              <span className="font-black">
+                Every one of the {wiping?.nominations.toLocaleString('en-IN')} nominations in {wiping?.monthLabel} will
+                be deleted.
+              </span>{' '}
+              This cannot be undone. Everyone who had sent theirs will be able to send again.
+            </p>
+          </div>
+          <p className="text-[13px] text-slate-600 leading-relaxed">
+            The cycle itself is kept — its name and its dates are not what you are throwing away.
+            To undo one person's send instead, use the eraser beside their name on
+            <span className="font-bold"> Taking part</span>.
+          </p>
+          <label className="block">
+            <span className="text-[12px] font-black uppercase tracking-wide text-slate-500">
+              Type RESET to confirm
+            </span>
+            <input value={typed} onChange={e => setTyped(e.target.value)} id="cycle-reset-confirm"
+              autoComplete="off" placeholder="RESET"
+              className="mt-1.5 w-full rounded-xl ring-1 ring-slate-300 focus:ring-2 focus:ring-rose-400
+                         px-3 py-2.5 text-[14px] font-black tracking-widest outline-none" />
+          </label>
+        </div>
+      </Modal>
 
       <DatesModal row={editing} onClose={() => setEditing(null)}
         onSaved={() => { setEditing(null); load(); }} onError={setError} />

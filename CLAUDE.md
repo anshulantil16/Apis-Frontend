@@ -966,3 +966,27 @@ filtered in the browser so typing is instant — with an A–Z rail that offers
 
 The department still prints under a name as a disambiguator, because two
 people here do answer to the same name. Nothing is organised by it.
+
+### The results screen is two screens
+
+`data.withBy` decides which, and it is **the server's answer, not a toggle**:
+true only where the `by` lists were sent, which is exactly the results grant.
+
+- **Everybody** gets `Champion` (most nominated, big, ties shown as ties) and
+  `WinnersBoard` (the eight value winners). That is the whole page for them.
+- **The grant** gets those first, then a labelled "The detail" section: the
+  count tiles, the values-ticked bars, the full leaderboard and the Excel.
+
+It was one screen for both, and an employee opening an announced month was
+handed three stat tiles, a bar chart and a leaderboard of everybody — a
+dataset with the answer somewhere inside it. Someone reading to find out who
+won and someone reading to run the activity want different pages.
+
+### Undoing a send
+
+The eraser beside a submitted row on **Taking part** clears one person
+(`canManage` only) and the confirm says they will be able to send again.
+**Reset** on a Setup row deletes the whole month and needs `RESET` typed in —
+the button is disabled, with a reason in its tooltip, on a month that is
+announced or empty. The server checks the typed word and the announcement
+again, so neither guard lives only here.

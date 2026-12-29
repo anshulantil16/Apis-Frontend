@@ -10,9 +10,9 @@
    can never disagree with the counts above it — the same contract the
    attendance dashboards keep. */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, Loader2, MailWarning, Search, Users, X } from 'lucide-react';
+import { Check, Eraser, Loader2, MailWarning, Search, TriangleAlert, Users, X } from 'lucide-react';
 
-import { getParticipation } from './api';
+import { clearPerson, getParticipation } from './api';
 import type { PartData, PartPerson, Value } from './api';
 import { artFor, Avatar, Counter, Modal, Skeleton, Tile } from './ui';
 
@@ -21,12 +21,17 @@ type Status = 'all' | 'yes' | 'no';
 const when = (s: string | null) =>
   (s ? new Date(s).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 
-export function ParticipationScreen({ month: thisMonth, values }: { month: string; values: Value[] }) {
+export function ParticipationScreen({ month: thisMonth, values, canManage }: {
+  month: string; values: Value[]; canManage: boolean;
+}) {
   const [month, setMonth] = useState(thisMonth);
   const [data, setData] = useState<PartData | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState<PartPerson | null>(null);
+  const [clearing, setClearing] = useState<PartPerson | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
 
   const [q, setQ] = useState('');
   const [dept, setDept] = useState('');
@@ -66,6 +71,21 @@ export function ParticipationScreen({ month: thisMonth, values }: { month: strin
     () => Object.fromEntries(values.map(v => [v.key, v.name])) as Record<string, string>,
     [values]);
 
+  const undo = async (p: PartPerson) => {
+    setBusy(true);
+    try {
+      const r = await clearPerson(month, p.id);
+      setNote(`Cleared ${r.cleared} nominations from ${p.name}. They can send again.`);
+      setClearing(null); setOpen(null);
+      load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not clear that submission.');
+      setClearing(null);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const narrowed = !!q.trim() || !!dept || status !== 'all';
   const total = data?.people.length ?? 0;
 
@@ -82,6 +102,11 @@ export function ParticipationScreen({ month: thisMonth, values }: { month: strin
         {loading && <Loader2 className="w-4 h-4 animate-spin text-amber-500" />}
       </div>
 
+      {note && (
+        <p className="rounded-xl bg-teal-50 ring-1 ring-teal-200 px-4 py-3 text-[13px] font-semibold text-teal-800">
+          {note}
+        </p>
+      )}
       {error && <p className="rounded-xl bg-rose-50 ring-1 ring-rose-200 px-4 py-3 text-sm font-semibold text-rose-700">{error}</p>}
       {loading && !data && <Skeleton rows={4} />}
 
@@ -189,11 +214,21 @@ export function ParticipationScreen({ month: thisMonth, values }: { month: strin
                     </span>
 
                     {p.submitted ? (
-                      <button type="button" onClick={() => setOpen(p)}
-                        className="flex-shrink-0 rounded-lg ring-1 ring-slate-300 px-3 py-1.5 text-[11.5px] font-black
-                                   text-slate-700 hover:bg-amber-50 hover:ring-amber-400">
-                        {p.picks.length} nominated
-                      </button>
+                      <span className="flex-shrink-0 flex items-center gap-1.5">
+                        <button type="button" onClick={() => setOpen(p)}
+                          className="rounded-lg ring-1 ring-slate-300 px-3 py-1.5 text-[11.5px] font-black
+                                     text-slate-700 hover:bg-amber-50 hover:ring-amber-400">
+                          {p.picks.length} nominated
+                        </button>
+                        {canManage && (
+                          <button type="button" onClick={() => setClearing(p)} title={`Clear ${p.name}'s submission`}
+                            aria-label={`Clear ${p.name}'s submission`}
+                            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400
+                                       hover:bg-rose-50 hover:text-rose-600">
+                            <Eraser className="w-4 h-4" />
+                          </button>
+                        )}
+                      </span>
                     ) : <span className="w-[7.5rem]" />}
                   </div>
                 ))}
@@ -258,6 +293,33 @@ export function ParticipationScreen({ month: thisMonth, values }: { month: strin
             </div>
           </>
         )}
+      </Modal>
+
+      <Modal open={!!clearing} onClose={() => setClearing(null)}
+        title={`Clear ${clearing?.name ?? ''}'s submission?`}
+        art={<span className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
+               <Eraser className="w-6 h-6" /></span>}
+        footer={
+          <div className="flex gap-2 justify-end">
+            <button type="button" onClick={() => setClearing(null)}
+              className="rounded-xl bg-white ring-1 ring-slate-300 px-4 py-2 text-[13px] font-black text-slate-700">
+              Cancel
+            </button>
+            <button type="button" disabled={busy} onClick={() => clearing && void undo(clearing)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-[13px] font-black text-white disabled:opacity-50">
+              {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Eraser className="w-4 h-4" />}
+              Clear it
+            </button>
+          </div>
+        }>
+        <div className="rounded-xl bg-amber-50 ring-1 ring-amber-200 px-4 py-3 flex items-start gap-3">
+          <TriangleAlert className="w-5 h-5 text-amber-700 flex-shrink-0 mt-0.5" />
+          <p className="text-[13px] text-amber-900 leading-relaxed">
+            Their {clearing?.picks.length ?? 0} nominations for {data?.monthLabel} will be deleted and
+            <span className="font-black"> they will be able to send again</span>. Nobody else is affected.
+            This is the fix for a mis-click; the nominations themselves cannot be brought back.
+          </p>
+        </div>
       </Modal>
 
       {!loading && data && !data.people.length && (
