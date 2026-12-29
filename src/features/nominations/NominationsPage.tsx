@@ -26,7 +26,7 @@ import { ParticipationScreen } from './ParticipationScreen';
 import { ResolutionScreen } from './ResolutionScreen';
 import { ResultsScreen } from './ResultsScreen';
 import { SetupScreen } from './SetupScreen';
-import { Backdrop, Skeleton, Stepper } from './ui';
+import { Backdrop, Confetti, Skeleton, Stepper } from './ui';
 import type { StepState } from './ui';
 
 type Tab = 'mine' | 'resolution' | 'results' | 'participation' | 'setup';
@@ -74,6 +74,15 @@ export function NominationsPage() {
   const [form, setForm] = useState<Form | null>(null);
   const [error, setError] = useState('');
   const [tab, setTab] = useState<Tab>('mine');
+  // The nomination screen opens behind an Enter button; pressing it flashes
+  // everything in. Somebody who has already sent goes straight in.
+  const [entered, setEntered] = useState(false);
+  const [reveal, setReveal] = useState(false);
+  const enter = () => {
+    setEntered(true); setReveal(true); setTab('mine');
+    // The flash plays once; after that the screen behaves as usual.
+    window.setTimeout(() => setReveal(false), 3200);
+  };
 
   useEffect(() => {
     let live = true;
@@ -168,7 +177,17 @@ export function NominationsPage() {
             comes above what they are choosing between. */}
         {form && (
           <div className="relative mt-5 rounded-2xl bg-white/50 ring-1 ring-amber-200/70 px-2 py-1.5 backdrop-blur-sm">
-            <Stepper steps={steps} onGo={k => setTab(k as Tab)} />
+            <div className="flex flex-wrap items-center gap-3">
+              <Stepper steps={steps} onGo={k => setTab(k as Tab)} />
+              {!entered && !form.locked && (
+                <button type="button" onClick={enter}
+                  className="relative ml-2 sm:ml-6 inline-flex items-center gap-2 rounded-2xl px-6 py-2.5
+                             bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-white text-[14px] font-black
+                             shadow-lg shadow-orange-500/30 hover:-translate-y-0.5 hover:shadow-xl transition-all animate-glow">
+                  <Sparkles className="w-4 h-4 animate-sparkle" /> Enter
+                </button>
+              )}
+            </div>
           </div>
         )}
 
@@ -184,8 +203,17 @@ export function NominationsPage() {
         </>
       )}
 
-      {form && tab === 'mine' && (
-        <NominateScreen form={form} onSaved={setForm} onStepTwo={() => setTab('resolution')} />
+      {form && tab === 'mine' && (entered || form.locked) && (
+        <>
+          <Confetti run={reveal} />
+          <NominateScreen form={form} onSaved={setForm} onStepTwo={() => setTab('resolution')} reveal={reveal} />
+        </>
+      )}
+      {form && tab === 'mine' && !entered && !form.locked && (
+        <div className="rounded-3xl border-2 border-dashed border-amber-300 bg-amber-50/40 px-6 py-12 text-center">
+          <Award className="w-10 h-10 mx-auto text-amber-500 animate-float" />
+          <p className="mt-3 text-[16px] font-black text-amber-900">Press Enter to start nominating</p>
+        </div>
       )}
       {form && tab === 'resolution' && (
         <ResolutionScreen form={form} onSaved={onResolution} onBack={() => setTab('mine')} />

@@ -25,8 +25,10 @@ const rowsFrom = (f: Form): Row[] =>
 const when = (s: string | null) =>
   (s ? new Date(s).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 
-export function NominateScreen({ form, onSaved, onStepTwo }: {
+export function NominateScreen({ form, onSaved, onStepTwo, reveal = false }: {
   form: Form; onSaved: (f: Form) => void;
+  /** Just entered with the Enter button: every block flashes in, one by one. */
+  reveal?: boolean;
   /** Hand off to step 2 — a separate activity, not a field on this form. */
   onStepTwo: () => void;
 }) {
@@ -118,6 +120,7 @@ export function NominateScreen({ form, onSaved, onStepTwo }: {
         </div>
       ) : null}
 
+      <Flash on={reveal} at={0}>
       <div className="flex flex-wrap items-center gap-4 rounded-2xl bg-white/90 backdrop-blur ring-1 ring-slate-200 px-5 py-4">
         <Ring done={rows.length} need={form.min} max={form.max} />
         <div className="min-w-0">
@@ -136,18 +139,22 @@ export function NominateScreen({ form, onSaved, onStepTwo }: {
           <Users className="w-4 h-4 text-amber-600" />{rows.length} chosen
         </span>
       </div>
+      </Flash>
 
       {/* The "Your nominations" bar first, then the values, then the colleague cards. */}
-      <ValueGallery values={form.values} />
+      <ValueGallery values={form.values} reveal={reveal} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4 stagger">
-        {rows.map(r => (
-          <Card key={r.uid} row={r} values={form.values} maxValues={form.maxValues} locked={readOnly}
+      <div className={`grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4 ${reveal ? '' : 'stagger'}`}>
+        {rows.map((r, i) => (
+          <Flash key={r.uid} on={reveal} at={2 + form.values.length + i}>
+          <Card row={r} values={form.values} maxValues={form.maxValues} locked={readOnly}
             maxReason={form.maxReason}
             onToggle={k => toggle(r, k)} onRemove={() => remove(r.uid)}
             onReason={t => say(r.uid, t)} />
+          </Flash>
         ))}
         {rows.length < form.max && !readOnly && (
+          <Flash on={reveal} at={2 + form.values.length + rows.length}>
           <button type="button" onClick={() => setPicking(true)}
             className="min-h-[17rem] rounded-2xl border-2 border-dashed border-amber-300 bg-amber-50/40
                        hover:bg-amber-50 hover:border-amber-400 transition-colors
@@ -161,6 +168,7 @@ export function NominateScreen({ form, onSaved, onStepTwo }: {
               {rows.length < form.min ? `At least ${form.min - rows.length} more to go` : `Up to ${form.max - rows.length} more`}
             </span>
           </button>
+          </Flash>
         )}
       </div>
 
@@ -360,21 +368,46 @@ function StepTwoDoor({ state, onGo, monthLabel }: {
   );
 }
 
+/* ── The Enter flash ───────────────────────────────────────────────────── */
+
+const FLASH_STEP = 0.14;   // seconds between one block and the next
+
+/* One block of the screen popping in at its turn, with a bright yellow flash
+   that fades off it. Only the shared keyframes (pop, fade) are used, so
+   reduced motion in index.css still switches it all off. Off: just the child. */
+function Flash({ on, at, flat, children }: { on: boolean; at: number; flat?: boolean; children: React.ReactNode }) {
+  if (!on) return <>{children}</>;
+  const delay = { animationDelay: `${at * FLASH_STEP}s` };
+  return (
+    <div className="relative h-full animate-pop [&>:first-child]:h-full [&>:first-child]:w-full" style={delay}>
+      {children}
+      {!flat && (
+        <span aria-hidden style={delay}
+          className="pointer-events-none absolute inset-0 rounded-2xl bg-gradient-to-br from-yellow-200 via-amber-200 to-orange-300
+                     shadow-[0_0_40px_8px_rgba(251,191,36,0.55)] animate-[fade_0.75s_ease-out_reverse_both]" />
+      )}
+    </div>
+  );
+}
+
 /* ── The eight values ──────────────────────────────────────────────────── */
 
-function ValueGallery({ values }: { values: Value[] }) {
+function ValueGallery({ values, reveal = false }: { values: Value[]; reveal?: boolean }) {
   const [open, setOpen] = useState<Value | null>(null);
   return (
     <>
+      <Flash on={reveal} at={1} flat>
       <div>
         <p className="text-[15px] font-black text-slate-900">The eight values</p>
         <p className="text-[12.5px] text-slate-500">
           Six make up UPLIFT; Commitment and Creativity sit beside them. Open any one to read what it means.
         </p>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 stagger">
-        {values.map(v => (
-          <button key={v.key} type="button" onClick={() => setOpen(v)}
+      </Flash>
+      <div className={`grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 ${reveal ? '' : 'stagger'}`}>
+        {values.map((v, i) => (
+          <Flash key={v.key} on={reveal} at={2 + i}>
+          <button type="button" onClick={() => setOpen(v)}
             className="group relative overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200 p-4 text-left
                        hover-lift hover:ring-slate-300">
             <span aria-hidden
@@ -398,6 +431,7 @@ function ValueGallery({ values }: { values: Value[] }) {
               </div>
             </div>
           </button>
+          </Flash>
         ))}
       </div>
 
