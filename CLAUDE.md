@@ -927,3 +927,42 @@ It asks first, and the dialog says exactly what becomes visible — the winner
 of each value and the counts — and what does not: **who nominated whom stays
 private**. That sentence is the product. It can be taken back, and the screen
 says so, because the usual reason to announce is a mistake about the month.
+
+### Sent once — the form is read-only afterwards
+
+`form.locked` is true once this employee has sent their set, and the form
+renders read-only on it: no picker, no chips, no remove. **It is a one-way
+door, so there is a confirmation in front of it** listing every name and
+value about to be sent. A lock with no confirmation is a trap rather than a
+rule, and there is no unlock anywhere in the tool.
+
+`locked` (this person has sent) and `cycle.isOpen` (the month's window) are
+different facts and both make the form read-only. `locked` wins the message,
+because it is the one about them.
+
+Nothing on the page says "you can change this until…" any more. It could not,
+and saying so was the version of this that existed first.
+
+### Taking part is the admin view of the submissions
+
+One payload, filtered in the browser: a search box, a Submitted / Not yet /
+Everyone toggle, and a department dropdown whose options come **from the rows
+actually present**, never from a master list. The toolbar always prints
+"n of m shown" and the Clear button appears only once something is narrowed —
+narrowing to nothing and not knowing why is how people decide a screen is
+broken.
+
+A submitted row opens a popup with what that person actually sent. Pressing a
+department in the rollup underneath sets the filter above rather than being a
+second, separate way to narrow the same list.
+
+### The picker is alphabetical, not department-wise
+
+It browsed departments once. People think of a colleague by their name, and
+the HRMS department column is blank on enough records that browsing it hid
+people. It is now the whole directory from `people/?all=1` — one fetch,
+filtered in the browser so typing is instant — with an A–Z rail that offers
+**only letters somebody actually has**, and names grouped under their initial.
+
+The department still prints under a name as a disambiguator, because two
+people here do answer to the same name. Nothing is organised by it.

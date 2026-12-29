@@ -24,13 +24,16 @@ export interface Form {
   min: number; max: number; maxValues: number;
   nominations: { person: Person; values: string[] }[];
   savedAt: string | null; me: Person;
+  /* True once this employee has sent their set. Sending is once a month, so
+     the form goes read-only and the server refuses a second PUT. */
+  locked: boolean;
   /* Three different answers, all the server's: canSeeResults is the grant,
      resultsPublic is true once the month has been announced to everybody,
      canManage is the superadmin who opens and closes the window. */
   canSeeResults: boolean; resultsPublic: boolean; canManage: boolean;
   cycle: CycleBlock;
 }
-export interface Dept { name: string; count: number }
+
 export interface ResultRow {
   person: Person; count: number; values: Record<string, number>;
   /* Absent entirely on the announced public view — see ResultData.withBy. */
@@ -57,10 +60,18 @@ export interface CycleRow extends CycleBlock {
   month: string; monthLabel: string; nominations: number;
 }
 export interface PartDept { department: string; people: number; nominated: number; share: number }
+export interface Pick { person: Person; values: string[] }
+export interface PartPerson extends Person {
+  submitted: boolean; sentAt: string | null; picks: Pick[];
+}
 export interface PartData {
   month: string; monthLabel: string; months: { key: string; label: string }[];
   counts: { eligible: number; nominated: number; yetToNominate: number; noEmail: number; share: number };
-  departments: PartDept[]; yetTo: Person[];
+  departments: PartDept[];
+  /* Everybody who can take part, submitted or not, each carrying what they
+     sent. The screen filters this list rather than re-asking, so a search
+     can never disagree with the counts above it. */
+  people: PartPerson[];
 }
 
 /* One place that turns a non-OK answer into a readable sentence. Every panel
@@ -86,15 +97,12 @@ export const saveForm = (rows: { id: number; values: string[] }[]) =>
     body: JSON.stringify({ nominations: rows }),
   }).then(r => body<Form>(r, 'Could not save your nominations'));
 
-export const getDepartments = () =>
-  apiFetch(`${API}/departments/`).then(r => body<Dept[]>(r, 'Could not load the departments'));
-
-export const findPeople = (q: string, department?: string) => {
-  const p = new URLSearchParams();
-  if (q) p.set('q', q);
-  if (department) p.set('department', department);
-  return apiFetch(`${API}/people/?${p}`).then(r => body<Person[]>(r, 'Could not search the directory'));
-};
+/* The whole directory in one call. The picker filters it in the browser:
+   ~690 rows is a small payload and typing then costs nothing, where a
+   request per keystroke made choosing a colleague feel like running a
+   query. */
+export const getEveryone = () =>
+  apiFetch(`${API}/people/?all=1`).then(r => body<Person[]>(r, 'Could not load the directory'));
 
 export const getResults = (month: string) =>
   apiFetch(`${API}/results/?month=${month}`).then(r => body<ResultData>(r, 'Could not load the results'));

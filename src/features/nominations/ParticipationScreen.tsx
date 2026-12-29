@@ -1,22 +1,36 @@
-/* How many people actually joined in - which the results cannot answer.
+/* Who has taken part, and what each of them sent.
 
-   Somebody who nominated nobody leaves no row behind, so a share read off
-   the results screen counts only the people who took part and always says
-   100%. This screen is the other question, and for a company-wide activity
-   it is the one P&C ask on day two. */
-import { useCallback, useEffect, useState } from 'react';
-import { Loader2, MailWarning, Users } from 'lucide-react';
+   Two questions the results cannot answer. **Participation**: somebody who
+   nominated nobody leaves no row behind, so a share computed from the
+   results counts only the people who took part and always reads 100%. And
+   **what did this person actually send** — a tick in a column is enough to
+   chase somebody, not enough to answer a query about their submission.
+
+   Everything is filtered from one payload rather than re-asked, so a search
+   can never disagree with the counts above it — the same contract the
+   attendance dashboards keep. */
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Check, Loader2, MailWarning, Search, Users, X } from 'lucide-react';
 
 import { getParticipation } from './api';
-import type { PartData } from './api';
-import { Avatar, Counter, Modal, Skeleton, Tile } from './ui';
+import type { PartData, PartPerson, Value } from './api';
+import { artFor, Avatar, Counter, Modal, Skeleton, Tile } from './ui';
 
-export function ParticipationScreen({ month: thisMonth }: { month: string }) {
+type Status = 'all' | 'yes' | 'no';
+
+const when = (s: string | null) =>
+  (s ? new Date(s).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
+
+export function ParticipationScreen({ month: thisMonth, values }: { month: string; values: Value[] }) {
   const [month, setMonth] = useState(thisMonth);
   const [data, setData] = useState<PartData | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  const [listing, setListing] = useState(false);
+  const [open, setOpen] = useState<PartPerson | null>(null);
+
+  const [q, setQ] = useState('');
+  const [dept, setDept] = useState('');
+  const [status, setStatus] = useState<Status>('all');
 
   const load = useCallback(() => {
     setLoading(true);
@@ -27,24 +41,45 @@ export function ParticipationScreen({ month: thisMonth }: { month: string }) {
   }, [month]);
   useEffect(load, [load]);
 
+  /* Facets are built from the rows actually present, never from a master
+     list — a dropdown offering departments the payload does not hold is a
+     list that mostly answers "nobody". */
+  const depts = useMemo(() => {
+    const set = new Set((data?.people ?? []).map(p => p.department).filter(Boolean));
+    return [...set].sort();
+  }, [data]);
+
+  const shown = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    return (data?.people ?? []).filter(p => {
+      if (status === 'yes' && !p.submitted) return false;
+      if (status === 'no' && p.submitted) return false;
+      if (dept && p.department !== dept) return false;
+      if (!term) return true;
+      return `${p.name} ${p.employeeCode} ${p.designation} ${p.department}`.toLowerCase().includes(term);
+    });
+  }, [data, q, dept, status]);
+
+  /* The payload carries value keys; the readable names live on the form
+     answer, which the shell already has. */
+  const label = useMemo(
+    () => Object.fromEntries(values.map(v => [v.key, v.name])) as Record<string, string>,
+    [values]);
+
+  const narrowed = !!q.trim() || !!dept || status !== 'all';
+  const total = data?.people.length ?? 0;
+
   return (
     <div className="space-y-5">
-      <div className="rounded-2xl bg-white ring-1 ring-slate-200 px-4 py-3 flex flex-wrap items-center gap-3">
+      <div className="rounded-2xl bg-white/90 backdrop-blur ring-1 ring-slate-200 px-4 py-3 flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-[12px] font-bold text-slate-500">Month
-          <select value={month} onChange={e => setMonth(e.target.value)}
+          <select value={month} onChange={e => setMonth(e.target.value)} id="part-month"
             className="rounded-lg ring-1 ring-slate-200 px-2.5 py-1.5 text-[12.5px] font-semibold text-slate-800 bg-white">
             {(data?.months ?? [{ key: thisMonth, label: thisMonth }]).map(m =>
               <option key={m.key} value={m.key}>{m.label}</option>)}
           </select>
         </label>
         {loading && <Loader2 className="w-4 h-4 animate-spin text-amber-500" />}
-        {data && (
-          <button type="button" onClick={() => setListing(true)} disabled={!data.yetTo.length}
-            className="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-white ring-1 ring-amber-300 px-3.5 py-2
-                       text-[12.5px] font-black text-amber-800 hover:bg-amber-50 disabled:opacity-50">
-            <Users className="w-3.5 h-3.5" />Who has not yet ({data.counts.yetToNominate})
-          </button>
-        )}
       </div>
 
       {error && <p className="rounded-xl bg-rose-50 ring-1 ring-rose-200 px-4 py-3 text-sm font-semibold text-rose-700">{error}</p>}
@@ -55,7 +90,9 @@ export function ParticipationScreen({ month: thisMonth }: { month: string }) {
           <div className="rounded-2xl bg-white ring-1 ring-slate-200 px-5 py-5">
             <div className="flex flex-wrap items-end gap-3">
               <div>
-                <p className="text-[11.5px] font-bold uppercase tracking-wide text-slate-500">Taken part, {data.monthLabel}</p>
+                <p className="text-[11.5px] font-bold uppercase tracking-wide text-slate-500">
+                  Taken part, {data.monthLabel}
+                </p>
                 <p className="mt-1 text-[40px] font-black text-slate-900 leading-none tabular-nums">
                   <Counter to={data.counts.share} />%
                 </p>
@@ -72,24 +109,97 @@ export function ParticipationScreen({ month: thisMonth }: { month: string }) {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 stagger">
-            <Tile label="Have nominated" value={data.counts.nominated} tone="teal" />
-            <Tile label="Yet to nominate" value={data.counts.yetToNominate} tone="amber" />
+            <Tile label="Have submitted" value={data.counts.nominated} tone="teal" />
+            <Tile label="Not submitted yet" value={data.counts.yetToNominate} tone="amber" />
             <Tile label="Cannot sign in" value={data.counts.noEmail} tone="rose"
               hint="No email address in HRMS" />
           </div>
 
-          {/* The one caveat that has to stay on screen. */}
           {data.counts.noEmail > 0 && (
             <div className="rounded-2xl bg-amber-50 ring-1 ring-amber-200 px-4 py-3 flex items-start gap-3">
               <MailWarning className="w-5 h-5 text-amber-700 flex-shrink-0 mt-0.5" />
               <p className="text-[12.5px] text-amber-900 leading-relaxed">
                 <span className="font-black">{data.counts.noEmail} colleagues have no email address in HRMS</span>, so
                 they cannot sign in to the intranet and cannot nominate anybody. They are left out of the share above
-                and out of the list of people yet to nominate — chasing them would name colleagues nobody can reach.
+                and out of the list below — chasing them would name colleagues nobody can reach.
                 They can still <span className="font-bold">be</span> nominated. Adding their addresses in HRMS is the fix.
               </p>
             </div>
           )}
+
+          {/* ── Everybody, filtered ──────────────────────────────────── */}
+          <div className="rounded-2xl bg-white ring-1 ring-slate-200 overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center gap-2.5">
+              <label className="flex items-center gap-2 rounded-xl ring-1 ring-slate-300 focus-within:ring-2 focus-within:ring-amber-400 px-3 py-2 bg-white flex-1 min-w-[14rem]">
+                <Search className="w-4 h-4 text-slate-400" />
+                <input value={q} onChange={e => setQ(e.target.value)} id="part-search"
+                  placeholder="Name, employee code, designation…"
+                  className="flex-1 min-w-0 text-[13px] outline-none bg-transparent" />
+              </label>
+
+              <div className="flex rounded-xl bg-slate-100 p-1">
+                {([['all', 'Everyone'], ['yes', 'Submitted'], ['no', 'Not yet']] as const).map(([k, label]) => (
+                  <button key={k} type="button" onClick={() => setStatus(k)}
+                    className={`rounded-lg px-3 py-1.5 text-[12px] font-black transition-colors
+                                ${status === k ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              <select value={dept} onChange={e => setDept(e.target.value)} id="part-dept"
+                className="rounded-xl ring-1 ring-slate-300 px-3 py-2 text-[12.5px] font-semibold text-slate-700 bg-white">
+                <option value="">All departments</option>
+                {depts.map(d => <option key={d} value={d}>{d}</option>)}
+              </select>
+
+              {narrowed && (
+                <button type="button" onClick={() => { setQ(''); setDept(''); setStatus('all'); }}
+                  className="inline-flex items-center gap-1 rounded-xl ring-1 ring-slate-300 px-3 py-2 text-[12px] font-black text-slate-600 hover:bg-slate-50">
+                  <X className="w-3.5 h-3.5" />Clear
+                </button>
+              )}
+
+              <span className="text-[12px] font-black text-slate-500 tabular-nums whitespace-nowrap">
+                {shown.length} of {total} shown
+              </span>
+            </div>
+
+            {!shown.length ? (
+              <p className="px-5 py-14 text-center text-[13px] text-slate-500">
+                Nobody matches those filters.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100 max-h-[40rem] overflow-y-auto">
+                {shown.map(p => (
+                  <div key={p.id} className="px-4 py-2.5 flex items-center gap-3 hover:bg-slate-50/70">
+                    <Avatar name={p.name} seed={p.employeeCode} size="md" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[13px] font-black text-slate-900 truncate">{p.name}</p>
+                      <p className="text-[11px] text-slate-500 truncate">
+                        {[p.employeeCode, p.department, p.designation].filter(Boolean).join(' · ')}
+                      </p>
+                    </div>
+
+                    <span className={`flex-shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 ring-1
+                                      text-[11px] font-black
+                                      ${p.submitted ? 'bg-teal-50 ring-teal-200 text-teal-700'
+                                        : 'bg-slate-50 ring-slate-200 text-slate-400'}`}>
+                      {p.submitted ? <><Check className="w-3.5 h-3.5" strokeWidth={3} />Submitted</> : 'Not yet'}
+                    </span>
+
+                    {p.submitted ? (
+                      <button type="button" onClick={() => setOpen(p)}
+                        className="flex-shrink-0 rounded-lg ring-1 ring-slate-300 px-3 py-1.5 text-[11.5px] font-black
+                                   text-slate-700 hover:bg-amber-50 hover:ring-amber-400">
+                        {p.picks.length} nominated
+                      </button>
+                    ) : <span className="w-[7.5rem]" />}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
 
           <div className="rounded-2xl bg-white ring-1 ring-slate-200 overflow-hidden">
             <p className="px-5 py-3.5 text-[14px] font-black text-slate-900 border-b border-slate-100">
@@ -97,7 +207,9 @@ export function ParticipationScreen({ month: thisMonth }: { month: string }) {
             </p>
             <div className="divide-y divide-slate-100">
               {data.departments.map(d => (
-                <div key={d.department} className="px-5 py-2.5 flex items-center gap-3">
+                <button key={d.department} type="button"
+                  onClick={() => { setDept(d.department); setStatus('all'); setQ(''); }}
+                  className="w-full px-5 py-2.5 flex items-center gap-3 text-left hover:bg-slate-50/70">
                   <span className="min-w-0 flex-1 text-[12.5px] font-bold text-slate-700 truncate">{d.department}</span>
                   <span className="w-28 sm:w-40 h-2.5 rounded-full bg-slate-100 overflow-hidden flex-shrink-0">
                     <span className="block h-full rounded-full bg-gradient-to-r from-teal-400 to-emerald-500"
@@ -107,30 +219,52 @@ export function ParticipationScreen({ month: thisMonth }: { month: string }) {
                   <span className="w-16 text-right text-[11.5px] text-slate-500 tabular-nums">
                     {d.nominated}/{d.people}
                   </span>
-                </div>
+                </button>
               ))}
             </div>
           </div>
         </>
       )}
 
-      <Modal open={listing} onClose={() => setListing(false)} wide
-        title="Yet to nominate"
-        subtitle={`${data?.counts.yetToNominate ?? 0} colleagues who can sign in and have not nominated anybody for ${data?.monthLabel ?? ''}.`}>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {(data?.yetTo ?? []).map(p => (
-            <div key={p.id} className="rounded-xl ring-1 ring-slate-200 px-3 py-2.5 flex items-center gap-2.5">
-              <Avatar name={p.name} seed={p.employeeCode} size="sm" />
-              <div className="min-w-0">
-                <p className="text-[12.5px] font-black text-slate-900 truncate">{p.name}</p>
-                <p className="text-[11px] text-slate-500 truncate">
-                  {[p.employeeCode, p.department].filter(Boolean).join(' · ')}
-                </p>
-              </div>
+      <Modal open={!!open} onClose={() => setOpen(null)} wide
+        title={open?.name ?? ''}
+        subtitle={open ? `${[open.employeeCode, open.department, open.designation].filter(Boolean).join(' · ')}` : ''}
+        art={open ? <Avatar name={open.name} seed={open.employeeCode} size="lg" ring /> : undefined}>
+        {open && (
+          <>
+            <p className="text-[12.5px] text-slate-500">
+              Sent {when(open.sentAt)} · {open.picks.length} {open.picks.length === 1 ? 'colleague' : 'colleagues'}
+            </p>
+            <div className="mt-3 space-y-2">
+              {open.picks.map((k, i) => (
+                <div key={i} className="rounded-xl ring-1 ring-slate-200 px-3.5 py-3 flex items-center gap-3">
+                  <Avatar name={k.person.name} seed={k.person.employeeCode} size="md" ring />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[13.5px] font-black text-slate-900 truncate">{k.person.name}</p>
+                    <p className="text-[11.5px] text-slate-500 truncate">
+                      {[k.person.employeeCode, k.person.department].filter(Boolean).join(' · ')}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-1 justify-end max-w-[55%]">
+                    {k.values.map(v => (
+                      <span key={v} className={`rounded-lg px-2 py-1 text-[11px] font-black text-white
+                                                bg-gradient-to-r ${artFor(v).grad}`}>
+                        {label[v] ?? v}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          </>
+        )}
       </Modal>
+
+      {!loading && data && !data.people.length && (
+        <p className="flex items-center justify-center gap-2 py-10 text-[13px] text-slate-500">
+          <Users className="w-4 h-4" />Nobody on the directory can sign in this month.
+        </p>
+      )}
     </div>
   );
 }

@@ -8,11 +8,12 @@
    are only mirrored here so the button can say what is missing. */
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Award, Check, Loader2, Lock, Search, Sparkles, Trash2, UserPlus, Users,
+  Award, Check, CheckCircle2, Loader2, Lock, Search, Sparkles, TriangleAlert,
+  Trash2, UserPlus, Users, X,
 } from 'lucide-react';
 
-import { findPeople, getDepartments, saveForm } from './api';
-import type { Dept, Form, Person, Value } from './api';
+import { getEveryone, saveForm } from './api';
+import type { Form, Person, Value } from './api';
 import { artFor, Avatar, Confetti, Modal, Ring, ValueIcon } from './ui';
 
 interface Row { uid: number; person: Person; values: string[] }
@@ -28,13 +29,13 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
   const [rows, setRows] = useState<Row[]>(() => rowsFrom(form));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [dirty, setDirty] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [done, setDone] = useState<Row[] | null>(null);
 
   const change = (uid: number, values: string[]) => {
     setRows(rs => rs.map(r => (r.uid === uid ? { ...r, values } : r)));
-    setDirty(true); setError('');
+    setError('');
   };
   const toggle = (row: Row, key: string) => {
     const on = row.values.includes(key);
@@ -43,10 +44,10 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
   };
   const add = (p: Person) => {
     setRows(rs => (rs.length >= form.max ? rs : [...rs, { uid: nextUid++, person: p, values: [] }]));
-    setDirty(true); setError('');
+    setError('');
   };
   const remove = (uid: number) => {
-    setRows(rs => rs.filter(r => r.uid !== uid)); setDirty(true); setError('');
+    setRows(rs => rs.filter(r => r.uid !== uid)); setError('');
   };
 
   /* What stops a save, in the order somebody would fix it. The window comes
@@ -54,22 +55,25 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
      month closed last week. The server refuses either way — this is only so
      the page can say which it is. */
   const shut = form.cycle.exists && !form.cycle.isOpen;
+  const sent = form.locked;
+  const readOnly = sent || shut;
   const blank = rows.filter(r => !r.values.length);
   const problem =
-    shut ? (form.cycle.whyShut || 'Nominations are closed for this month.')
+    sent ? 'Your nominations are in. Thank you.'
+    : shut ? (form.cycle.whyShut || 'Nominations are closed for this month.')
     : rows.length < form.min ? `Nominate at least ${form.min} colleagues — ${rows.length} so far.`
     : blank.length ? `Tick at least one value for ${blank[0].person.name}.`
     : '';
 
   const save = async () => {
     setSaving(true); setError('');
+    setConfirming(false);
     try {
-      const sent = rows;
-      const next = await saveForm(sent.map(r => ({ id: r.person.id, values: r.values })));
+      const chosen = rows;
+      const next = await saveForm(chosen.map(r => ({ id: r.person.id, values: r.values })));
       onSaved(next);
       setRows(rowsFrom(next));
-      setDirty(false);
-      setDone(sent);
+      setDone(chosen);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save your nominations.');
     } finally {
@@ -83,19 +87,28 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
     <div className="space-y-5">
       <Confetti run={!!done} />
 
-      {shut && (
+      {sent ? (
+        <div className="rounded-2xl bg-teal-50 ring-1 ring-teal-200 px-5 py-4 flex items-start gap-3 animate-pop">
+          <CheckCircle2 className="w-6 h-6 text-teal-600 flex-shrink-0 mt-0.5" />
+          <div>
+            <p className="text-[15px] font-black text-teal-900">
+              Your nominations for {form.monthLabel} are in. Thank you.
+            </p>
+            <p className="mt-0.5 text-[12.5px] text-teal-800/90">
+              Nominations are sent once, so these cannot be changed now. The results are published
+              when the month is announced.
+            </p>
+          </div>
+        </div>
+      ) : shut ? (
         <div className="rounded-2xl bg-slate-50 ring-1 ring-slate-200 px-5 py-4 flex items-start gap-3">
           <Lock className="w-5 h-5 text-slate-400 flex-shrink-0 mt-0.5" />
           <div>
             <p className="text-[14px] font-black text-slate-800">{form.cycle.whyShut}</p>
-            <p className="mt-0.5 text-[12.5px] text-slate-500">
-              {rows.length
-                ? 'Your nominations are saved and still count — they just cannot be changed now.'
-                : 'Nothing was sent from you this month.'}
-            </p>
+            <p className="mt-0.5 text-[12.5px] text-slate-500">Nothing was sent from you this month.</p>
           </div>
         </div>
-      )}
+      ) : null}
 
       <ValueGallery values={form.values} />
 
@@ -120,10 +133,10 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
 
       <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4 stagger">
         {rows.map(r => (
-          <Card key={r.uid} row={r} values={form.values} maxValues={form.maxValues} locked={shut}
+          <Card key={r.uid} row={r} values={form.values} maxValues={form.maxValues} locked={readOnly}
             onToggle={k => toggle(r, k)} onRemove={() => remove(r.uid)} />
         ))}
-        {rows.length < form.max && !shut && (
+        {rows.length < form.max && !readOnly && (
           <button type="button" onClick={() => setPicking(true)}
             className="min-h-[17rem] rounded-2xl border-2 border-dashed border-amber-300 bg-amber-50/40
                        hover:bg-amber-50 hover:border-amber-400 transition-colors
@@ -147,18 +160,70 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
       <div className="sticky bottom-3 z-20 rounded-2xl bg-white/95 backdrop-blur ring-1 ring-slate-200 shadow-lg
                       px-5 py-3.5 flex flex-wrap items-center gap-3">
         <div className="flex-1 min-w-[14rem] text-[12.5px]">
-          {problem ? <p className="font-semibold text-slate-500">{problem}</p>
-            : form.savedAt && !dirty ? <p className="font-semibold text-slate-500">Saved {when(form.savedAt)}. You can change it until the end of {form.monthLabel}.</p>
-            : <p className="font-bold text-teal-700">Ready to send.</p>}
+          {sent ? <p className="font-bold text-teal-700">Sent {when(form.savedAt)}.</p>
+            : problem ? <p className="font-semibold text-slate-500">{problem}</p>
+            : <p className="font-bold text-teal-700">Ready to send — this cannot be undone.</p>}
         </div>
-        <button type="button" onClick={() => void save()} disabled={saving || !!problem || shut || (!dirty && !!form.savedAt)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500
-                     px-5 py-2.5 text-[13px] font-black text-white shadow-lg shadow-orange-500/25
-                     disabled:opacity-50 disabled:shadow-none">
-          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Award className="w-4 h-4" />}
-          {form.savedAt ? 'Save changes' : 'Send my nominations'}
-        </button>
+        {!readOnly && (
+          <button type="button" onClick={() => setConfirming(true)} disabled={saving || !!problem}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500
+                       px-5 py-2.5 text-[13px] font-black text-white shadow-lg shadow-orange-500/25
+                       disabled:opacity-50 disabled:shadow-none">
+            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Award className="w-4 h-4" />}
+            Send my nominations
+          </button>
+        )}
       </div>
+
+      <Modal open={confirming} onClose={() => setConfirming(false)}
+        title="Send these nominations?"
+        art={<span className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white
+                              flex items-center justify-center shadow-lg"><Award className="w-6 h-6" /></span>}
+        subtitle={`${rows.length} colleagues for ${form.monthLabel}.`}
+        footer={
+          <div className="flex flex-wrap gap-2 justify-end">
+            <button type="button" onClick={() => setConfirming(false)}
+              className="rounded-xl bg-white ring-1 ring-slate-300 px-4 py-2 text-[13px] font-black text-slate-700">
+              Keep editing
+            </button>
+            <button type="button" onClick={() => void save()} disabled={saving}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500
+                         px-5 py-2 text-[13px] font-black text-white disabled:opacity-50">
+              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+              Yes, send them
+            </button>
+          </div>
+        }>
+        <div className="rounded-xl bg-amber-50 ring-1 ring-amber-200 px-4 py-3 flex items-start gap-3">
+          <TriangleAlert className="w-5 h-5 text-amber-700 flex-shrink-0 mt-0.5" />
+          <p className="text-[13px] text-amber-900 leading-relaxed">
+            <span className="font-black">You can only send once this month.</span> Check the names and the
+            values below — they cannot be changed afterwards.
+          </p>
+        </div>
+        <div className="mt-4 space-y-2">
+          {rows.map(r => (
+            <div key={r.uid} className="rounded-xl ring-1 ring-slate-200 px-3.5 py-3 flex items-center gap-3">
+              <Avatar name={r.person.name} seed={r.person.employeeCode} size="md" ring />
+              <div className="min-w-0 flex-1">
+                <p className="text-[13.5px] font-black text-slate-900 truncate">{r.person.name}</p>
+                <p className="text-[11.5px] text-slate-500 truncate">
+                  {[r.person.employeeCode, r.person.department].filter(Boolean).join(' · ')}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-1 justify-end max-w-[55%]">
+                {r.values.map(k => {
+                  const v = form.values.find(x => x.key === k);
+                  return v ? (
+                    <span key={k} className={`rounded-lg px-2 py-1 text-[11px] font-black text-white
+                                              bg-gradient-to-r ${artFor(k).grad}`}>{v.name}</span>
+                  ) : null;
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      </Modal>
 
       <PickerModal open={picking} onClose={() => setPicking(false)} exclude={taken}
         remaining={form.max - rows.length} onPick={add} />
@@ -180,7 +245,8 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
             You nominated {done?.length} {done?.length === 1 ? 'colleague' : 'colleagues'}
           </p>
           <p className="mt-1 text-[12.5px] text-slate-500">
-            You can change this any time until the end of {form.monthLabel}.
+            That is your one send for {form.monthLabel}. The results are published when the month
+            is announced.
           </p>
         </div>
         <div className="mt-4 space-y-2 stagger">
@@ -326,107 +392,124 @@ function Card({ row, values, maxValues, locked, onToggle, onRemove }: {
 
 /* ── The picker ────────────────────────────────────────────────────────── */
 
-/* Search *or* browse. A search box with nothing typed into it is the one
-   thing that makes a directory of six hundred people feel empty, and most
-   people cannot spell the name of a colleague two plants away - so the
-   departments come down the side and a press lists everybody in one. */
+/* **Names, not departments.** It browsed one department at a time and that
+   was the wrong handle: people think of a colleague by their name, and the
+   HRMS department column is blank on enough records that browsing it simply
+   hid people. It is now the whole directory in alphabetical order with an
+   A-Z rail, fetched once and filtered in the browser so typing is instant.
+
+   The department is still printed under each name as a disambiguator - two
+   people do answer to the same name here - but nothing is organised by it. */
 function PickerModal({ open, onClose, exclude, remaining, onPick }: {
   open: boolean; onClose: () => void; exclude: number[]; remaining: number; onPick: (p: Person) => void;
 }) {
-  const [depts, setDepts] = useState<Dept[] | null>(null);
-  const [dept, setDept] = useState('');
-  const [q, setQ] = useState('');
-  const [hits, setHits] = useState<Person[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [all, setAll] = useState<Person[] | null>(null);
   const [error, setError] = useState('');
+  const [q, setQ] = useState('');
+  const [letter, setLetter] = useState('');
 
   useEffect(() => {
-    if (!open || depts) return;
-    getDepartments().then(setDepts).catch(() => setDepts([]));
-  }, [open, depts]);
+    if (!open || all) return;
+    getEveryone()
+      .then(d => { setAll(d); setError(''); })
+      .catch(e => { setAll([]); setError(e instanceof Error ? e.message : 'Could not load the directory.'); });
+  }, [open, all]);
 
-  useEffect(() => {
-    if (!open) return;
-    const term = q.trim();
-    if (!dept && term.length < 2) { setHits([]); setBusy(false); setError(''); return; }
-    setBusy(true);
-    let live = true;
-    const t = window.setTimeout(() => {
-      findPeople(term, dept || undefined)
-        .then(d => { if (live) { setHits(d); setError(''); } })
-        .catch(e => { if (live) { setHits([]); setError(e instanceof Error ? e.message : 'Could not search.'); } })
-        .finally(() => { if (live) setBusy(false); });
-    }, 250);
-    return () => { live = false; window.clearTimeout(t); };
-  }, [q, dept, open]);
+  /* Which initials actually exist, so the rail never offers a letter that
+     answers nothing — the same rule the filter rails elsewhere here keep. */
+  const letters = useMemo(() => {
+    const set = new Set((all ?? []).map(p => (p.name || '?').trim()[0]?.toUpperCase()).filter(Boolean));
+    return 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').filter(c => set.has(c));
+  }, [all]);
 
-  const shown = useMemo(() => hits.filter(h => !exclude.includes(h.id)), [hits, exclude]);
-  const idle = !dept && q.trim().length < 2;
+  const shown = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    return (all ?? []).filter(p => {
+      if (exclude.includes(p.id)) return false;
+      if (letter && (p.name || '?').trim()[0]?.toUpperCase() !== letter) return false;
+      if (!term) return true;
+      return `${p.name} ${p.employeeCode} ${p.designation}`.toLowerCase().includes(term);
+    });
+  }, [all, exclude, letter, q]);
+
+  /* Grouped under their initial, so a long list reads as a directory rather
+     than as six hundred identical rows. */
+  const groups = useMemo(() => {
+    const out: { letter: string; people: Person[] }[] = [];
+    for (const p of shown) {
+      const c = (p.name || '?').trim()[0]?.toUpperCase() || '?';
+      if (out.length && out[out.length - 1].letter === c) out[out.length - 1].people.push(p);
+      else out.push({ letter: c, people: [p] });
+    }
+    return out;
+  }, [shown]);
 
   return (
     <Modal open={open} onClose={onClose} wide title="Choose a colleague"
-      subtitle={`Search by name, code or designation, or open a department. ${remaining} more can be added.`}>
-      <label className="flex items-center gap-2 rounded-xl ring-1 ring-slate-300 focus-within:ring-amber-400 px-3 py-2.5 bg-white">
-        {busy ? <Loader2 className="w-4 h-4 text-amber-500 animate-spin" /> : <Search className="w-4 h-4 text-slate-400" />}
-        <input value={q} onChange={e => setQ(e.target.value)} autoFocus
-          placeholder={dept ? `Search within ${dept}…` : 'Name, employee code or designation…'}
-          className="flex-1 min-w-0 text-[13px] outline-none bg-transparent" />
-      </label>
-
-      <div className="mt-3 grid grid-cols-1 md:grid-cols-[13rem_1fr] gap-4">
-        <div className="md:max-h-[22rem] md:overflow-y-auto md:pr-1">
-          <p className="text-[10.5px] font-black uppercase tracking-wide text-slate-400 px-1">Departments</p>
-          <div className="mt-1.5 space-y-1">
-            <button type="button" onClick={() => setDept('')}
-              className={`w-full text-left rounded-lg px-2.5 py-1.5 text-[12px] font-bold transition-colors
-                          ${!dept ? 'bg-amber-100 text-amber-900' : 'text-slate-600 hover:bg-slate-50'}`}>
-              Search everyone
-            </button>
-            {(depts ?? []).map(d => (
-              <button key={d.name} type="button" onClick={() => setDept(d.name)}
-                className={`w-full text-left rounded-lg px-2.5 py-1.5 text-[12px] font-bold flex items-center gap-2 transition-colors
-                            ${dept === d.name ? 'bg-amber-100 text-amber-900' : 'text-slate-600 hover:bg-slate-50'}`}>
-                <span className="flex-1 min-w-0 truncate">{d.name}</span>
-                <span className="text-[10.5px] font-black text-slate-400 tabular-nums">{d.count}</span>
-              </button>
-            ))}
-            {depts === null && <p className="px-2.5 py-1.5 text-[12px] text-slate-400">Loading…</p>}
-          </div>
-        </div>
-
-        <div className="md:max-h-[22rem] md:overflow-y-auto">
-          {error && <p className="rounded-lg bg-rose-50 ring-1 ring-rose-200 px-3 py-2 text-[12px] font-semibold text-rose-700">{error}</p>}
-          {idle ? (
-            <div className="py-12 text-center">
-              <Users className="w-8 h-8 mx-auto text-slate-300" />
-              <p className="mt-2 text-[12.5px] font-semibold text-slate-500">
-                Type two letters, or pick a department to see everyone in it.
-              </p>
-            </div>
-          ) : !busy && !shown.length ? (
-            <p className="py-12 text-center text-[12.5px] text-slate-500">
-              {hits.length ? 'Everybody here is already on your list.' : 'Nobody matches. Try another spelling.'}
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {shown.map(p => (
-                <button key={p.id} type="button" disabled={remaining <= 0}
-                  onClick={() => { onPick(p); onClose(); }}
-                  className="text-left rounded-xl ring-1 ring-slate-200 px-3 py-2.5 flex items-center gap-2.5
-                             hover:ring-amber-400 hover:bg-amber-50 transition-colors disabled:opacity-40">
-                  <Avatar name={p.name} seed={p.employeeCode} size="md" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[12.5px] font-black text-slate-900 truncate">{p.name}</span>
-                    <span className="block text-[11px] text-slate-500 truncate">
-                      {[p.employeeCode, p.designation || p.department].filter(Boolean).join(' · ')}
-                    </span>
-                  </span>
-                </button>
-              ))}
-            </div>
+      subtitle={`Type a name, or jump to a letter. ${remaining} more can be added.`}>
+      <div className="sticky -top-5 z-10 -mx-6 -mt-5 px-6 pt-5 pb-3 bg-white/95 backdrop-blur border-b border-slate-100">
+        <label className="flex items-center gap-2 rounded-xl ring-1 ring-slate-300 focus-within:ring-2 focus-within:ring-amber-400 px-3.5 py-3 bg-white">
+          <Search className="w-4.5 h-4.5 text-slate-400 flex-shrink-0" />
+          <input value={q} onChange={e => { setQ(e.target.value); setLetter(''); }} autoFocus
+            id="nom-person-search" placeholder="Start typing a name…"
+            className="flex-1 min-w-0 text-[14px] outline-none bg-transparent" />
+          {!all && <Loader2 className="w-4 h-4 text-amber-500 animate-spin" />}
+          {q && (
+            <button type="button" onClick={() => setQ('')} title="Clear"
+              className="text-slate-400 hover:text-slate-700"><X className="w-4 h-4" /></button>
           )}
+        </label>
+
+        <div className="mt-2.5 flex flex-wrap items-center gap-1">
+          <button type="button" onClick={() => { setLetter(''); setQ(''); }}
+            className={`rounded-md px-2 py-1 text-[11.5px] font-black transition-colors
+                        ${!letter && !q ? 'bg-amber-500 text-white' : 'text-slate-500 hover:bg-slate-100'}`}>
+            All
+          </button>
+          {letters.map(c => (
+            <button key={c} type="button" onClick={() => { setLetter(letter === c ? '' : c); setQ(''); }}
+              className={`w-7 h-7 rounded-md text-[12px] font-black transition-colors
+                          ${letter === c ? 'bg-amber-500 text-white' : 'text-slate-600 hover:bg-amber-50'}`}>
+              {c}
+            </button>
+          ))}
+          <span className="ml-auto text-[11.5px] font-bold text-slate-400 tabular-nums">
+            {shown.length} {shown.length === 1 ? 'colleague' : 'colleagues'}
+          </span>
         </div>
       </div>
+
+      {error && <p className="mt-3 rounded-lg bg-rose-50 ring-1 ring-rose-200 px-3 py-2 text-[12px] font-semibold text-rose-700">{error}</p>}
+
+      {all && !shown.length ? (
+        <p className="py-14 text-center text-[13px] text-slate-500">
+          {all.length ? 'Nobody matches that. Try another spelling.' : 'The directory is empty.'}
+        </p>
+      ) : (
+        <div className="mt-4 space-y-5">
+          {groups.map(g => (
+            <div key={g.letter}>
+              <p className="text-[11px] font-black uppercase tracking-widest text-slate-400 px-1">{g.letter}</p>
+              <div className="mt-1.5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">
+                {g.people.map(p => (
+                  <button key={p.id} type="button" disabled={remaining <= 0}
+                    onClick={() => { onPick(p); onClose(); }}
+                    className="text-left rounded-xl ring-1 ring-slate-200 px-3 py-2.5 flex items-center gap-2.5
+                               hover:ring-2 hover:ring-amber-400 hover:bg-amber-50 transition-all disabled:opacity-40">
+                    <Avatar name={p.name} seed={p.employeeCode} size="md" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[13.5px] font-black text-slate-900 truncate">{p.name}</span>
+                      <span className="block text-[11px] text-slate-500 truncate">
+                        {p.designation || p.department || p.employeeCode}
+                      </span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </Modal>
   );
 }
