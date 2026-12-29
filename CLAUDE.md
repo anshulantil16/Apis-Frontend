@@ -586,12 +586,19 @@ real register was in it.
 - The chart hues are the validated 600-level steps as published
   (`#0d9488`, `#f59e0b`, `#e11d48`, `#7c3aed`). Do not re-pick them by eye.
 
-## The punch popup is a pilot, and the server decides who sees it
+## The punch popup is for everyone now, and the server still decides
 
 `PunchPopup` (mounted once in `IntranetShell`) and `TodayPunch` (in My Profile)
-both read `/api/attendance/my-punch/` through `fetchMyPunch`. While the feature
-is being piloted the server answers only certain departments — the list lives
-there and is deliberately **not** copied into TypeScript, so there is one of it.
+both read `/api/attendance/my-punch/` through `fetchMyPunch`.
+
+**The department pilot ended on 29-12-2026 and the popup now serves every
+employee.** Nothing in this repo changes for that, which is the whole point of
+how it was built: who the feature is for was never copied into TypeScript, so
+opening it was one line on the server and no frontend release at all. Do not
+add a list here now either — `'denied'` stays the one thing the page knows, and
+the server stays the only authority. It also remains off entirely on a server
+whose `.env` does not set `PUNCH_POPUP_ENABLED`, so the two screens must keep
+handling a refusal however widely the feature is enabled.
 
 `fetchMyPunch` therefore has three answers, and the middle one is the one that
 bites:
@@ -821,8 +828,67 @@ identically to a live approval. The Requests filters gained **Urgent** and
 ## Nominations (`src/features/nominations/`)
 
 Sidebar entry right under Sign-ins, shown to **everybody** (no `canOpen`);
-App.tsx's `mayOpen` lets `'nominations'` through for the same reason. The
-form is a table: one row per colleague (2 to 6), the 8 values as tick
-columns, at most 4 ticks per row - the server's rules (backend CLAUDE.md),
-mirrored here only so the Save button can say what is missing. The Results
-tab shows when the form answer says `canSeeResults`.
+App.tsx's `mayOpen` lets `'nominations'` through for the same reason. Three
+screens behind one header, each its own file beside `NominationsPage.tsx`,
+which is the shell and the tabs and nothing else:
+
+- **My nominations** — open to everyone.
+- **Results** and **Taking part** — shown only when the form's own answer says
+  `canSeeResults`. That flag is the server's; nothing here infers it from a
+  level, a department or a job title, and the server checks the grant again on
+  every call.
+
+The rules (2 to 6 colleagues, 1 to 4 values each, nobody twice, never
+yourself) arrive on the form answer and are mirrored here **only so the button
+can say what is missing** — `api.ts` hard-codes none of them.
+
+### It is a deck of cards, not a table
+
+It shipped as a table: one row per colleague, the eight values as tick
+columns. That is the right shape for entering data about strangers and the
+wrong one for this — what is being filled in is a short list of *colleagues*,
+so each is now a card big enough to recognise, with the values as chips you
+press. The save bar is `sticky bottom-3`, because with six cards the button
+sat below the fold at exactly the moment somebody had finished.
+
+### Avatars are initials, and that is not a shortcut
+
+**There are no employee photographs anywhere in this system.** HRMS sends no
+photo field and the portal's only photos sit on `accounts.TreeProfile`, keyed
+by an org-chart slug that cannot be joined back to an employee code. `Avatar`
+in `ui.tsx` therefore draws initials on a gradient derived from the person's
+**employee code** — so the same colleague is the same colour on every screen
+and in every month — and nothing pretends to be a face. If HRMS ever gains a
+photo URL, that component is the single place that has to learn about it.
+
+Those eight gradients are **decorative identity, not a data encoding**: no
+figure is read off one, so the chart-palette rules elsewhere in this file
+deliberately do not apply to them. The charts on these screens (the value bars,
+the participation bars) are single-hue and print their own number beside them.
+
+### The picker can be browsed, not only searched
+
+A search box with nothing typed into it is what makes a directory of 664
+people feel empty, and most people cannot spell the name of a colleague two
+plants away. `PickerModal` puts the departments down the side from
+`GET /departments/` and lists everybody in one on a press; the search still
+needs two letters, because that is the server's rule for an unscoped search.
+
+### Motion comes from the shared vocabulary
+
+`animate-pop`, `animate-rise`, `.stagger`, `.hover-lift`, `.sheen`,
+`animate-grow-x` and `animate-confetti` are all already in `index.css`, and
+`prefers-reduced-motion` switches every one of them off there. Nothing in this
+feature defines a keyframe of its own, and `Counter` checks the same media
+query itself before animating a figure.
+
+`Confetti` is pointer-events-none and unmounts itself after 1.6s, so it can
+never sit over the page swallowing clicks.
+
+### Taking part says what it cannot ask of anybody
+
+The participation screen's amber panel is the product, not small print: the
+~50 colleagues HRMS has no email address for **cannot sign in**, so they are
+outside the share and outside the "yet to nominate" list. Chasing them would
+name people nobody can reach. Keep that panel — the fix is an address in HRMS,
+and the panel is how anyone learns that.
