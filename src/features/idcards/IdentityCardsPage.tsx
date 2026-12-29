@@ -12,14 +12,14 @@
    idCardDraw.ts the person's own popup uses, so HR sees exactly the card the
    employee sees and downloads the same PNG. */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import QRCode from 'qrcode';
 import {
-  Download, Hourglass, IdCard, Loader2, RefreshCw, Search, Users, X,
+  Download, FileText, Hourglass, IdCard, Loader2, RefreshCw, Search, Users, X,
 } from 'lucide-react';
 
 import { apiFetch } from '../portal/session';
 import { apiBase } from '../../apiBase';
-import { H, W, drawBack, drawFront, loadImage, qrText, type Card } from '../home/idCardDraw';
+import { H, W, loadImage, type Card } from '../home/idCardDraw';
+import { buildCardsPdf, renderCard } from './idCardPdf';
 
 const API = `${apiBase()}/api/idcard`;
 
@@ -57,6 +57,7 @@ export function IdentityCardsPage() {
   const [error, setError] = useState('');
   const [open, setOpen] = useState<Row | null>(null);
   const [saving, setSaving] = useState(false);
+  const [pdfDone, setPdfDone] = useState<[number, number] | null>(null);
   const asked = useRef(0);
 
   useEffect(() => { const t = window.setTimeout(() => setQ(text.trim()), 350); return () => window.clearTimeout(t); }, [text]);
@@ -109,6 +110,27 @@ export function IdentityCardsPage() {
     }
   };
 
+  /* Print-ready PDF of the cards on screen: 8 a sheet, fronts then backs. */
+  const dmy = (v: string) => v.split('-').reverse().join('-');
+  const downloadPdf = async () => {
+    if (!data?.rows.length) return;
+    setPdfDone([0, data.rows.length]);
+    try {
+      const caption = from || to ? `saved ${from ? dmy(from) : 'from the first'} to ${to ? dmy(to) : 'today'}` : 'all time';
+      const blob = await buildCardsPdf(API, data.rows.map(r => r.id), caption, (d, t) => setPdfDone([d, t]));
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = from || to ? `Identity-Cards_${from ? dmy(from) : 'start'}_to_${to ? dmy(to) : dmy(data.today)}.pdf` : 'Identity-Cards_all-time.pdf';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      setError('');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not build the PDF.');
+    } finally {
+      setPdfDone(null);
+    }
+  };
+
   const pick = (key: string) => {
     const p = PRESETS.find(x => x.key === key);
     if (!p) return;
@@ -125,9 +147,15 @@ export function IdentityCardsPage() {
           <h1 className="text-[22px] font-black text-slate-900 leading-tight">Identity Cards</h1>
           <p className="text-[13px] font-semibold text-amber-900/80">Every employee ID card saved on the intranet, with its photo and details.</p>
         </div>
+        <button type="button" onClick={() => void downloadPdf()} disabled={!!pdfDone || !data || data.rows.length === 0}
+          title="Print-ready PDF: 8 cards a sheet at real size, fronts then backs"
+          className="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-3.5 py-2 text-[12.5px] font-black text-white shadow-sm disabled:opacity-50">
+          {pdfDone ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileText className="w-3.5 h-3.5" />}
+          {pdfDone ? `Building PDF… ${pdfDone[0]}/${pdfDone[1]}` : `Download PDF${data ? ` (${data.rows.length.toLocaleString('en-IN')})` : ''}`}
+        </button>
         <button type="button" onClick={() => void download()} disabled={saving || !data || data.counts.cards === 0}
           title={`Excel of the ${data?.counts.cards ?? ''} cards matching the dates and filters below`}
-          className="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-white ring-1 ring-amber-300 px-3.5 py-2 text-[12.5px] font-black text-amber-800 shadow-sm hover:bg-amber-50 disabled:opacity-50">
+          className="inline-flex items-center gap-1.5 rounded-xl bg-white ring-1 ring-amber-300 px-3.5 py-2 text-[12.5px] font-black text-amber-800 shadow-sm hover:bg-amber-50 disabled:opacity-50">
           {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
           Download Excel{data ? ` (${data.counts.cards.toLocaleString('en-IN')})` : ''}
         </button>
@@ -249,12 +277,8 @@ function CardModal({ row, onClose }: { row: Row; onClose: () => void }) {
         const r = await apiFetch(`${API}/people/${row.id}/`);
         const card: Card = await r.json();
         if (!r.ok) throw new Error((card as unknown as { error?: string }).error || 'Could not load this card.');
-        const [photo, logo, qrUrl] = await Promise.all([
-          card.photo ? loadImage(card.photo) : Promise.resolve(null), loadImage('/logo.png'),
-          QRCode.toDataURL(qrText(card), { margin: 1, width: 300, errorCorrectionLevel: 'M' }).catch(() => ''),
-        ]);
-        const qr = qrUrl ? await loadImage(qrUrl) : null;
-        if (live) setSides({ front: drawFront(card, photo, logo), back: drawBack(card, qr) });
+        const drawn = await renderCard(card, await loadImage('/logo.png'));
+        if (live) setSides(drawn);
       } catch (e) {
         if (live) setErr(e instanceof Error ? e.message : 'Could not load this card.');
       }
