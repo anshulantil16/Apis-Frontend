@@ -25,10 +25,10 @@ const rowsFrom = (f: Form): Row[] =>
 const when = (s: string | null) =>
   (s ? new Date(s).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 
-export function NominateScreen({ form, onSaved, onStepTwo, reveal = false }: {
+export function NominateScreen({ form, onSaved, onStepTwo, reveal = null }: {
   form: Form; onSaved: (f: Form) => void;
   /** Just entered with the Enter button: every block flashes in, one by one. */
-  reveal?: boolean;
+  reveal?: number | null;
   /** Hand off to step 2 — a separate activity, not a field on this form. */
   onStepTwo: () => void;
 }) {
@@ -144,7 +144,7 @@ export function NominateScreen({ form, onSaved, onStepTwo, reveal = false }: {
       {/* The "Your nominations" bar first, then the values, then the colleague cards. */}
       <ValueGallery values={form.values} reveal={reveal} />
 
-      <div className={`grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4 ${reveal ? '' : 'stagger'}`}>
+      <div className={`grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4 ${reveal !== null ? '' : 'stagger'}`}>
         {rows.map((r, i) => (
           <Flash key={r.uid} on={reveal} at={2 + form.values.length + i}>
           <Card row={r} values={form.values} maxValues={form.maxValues} locked={readOnly}
@@ -375,13 +375,16 @@ const FLASH_STEP = 0.14;   // seconds between one block and the next
 /* One block of the screen popping in at its turn, with a bright yellow flash
    that fades off it. Only the shared keyframes (pop, fade) are used, so
    reduced motion in index.css still switches it all off. Off: just the child. */
-function Flash({ on, at, flat, children }: { on: boolean; at: number; flat?: boolean; children: React.ReactNode }) {
-  if (!on) return <>{children}</>;
+function Flash({ on, at, flat, children }: { on: number | null; at: number; flat?: boolean; children: React.ReactNode }) {
+  // Decided once, when the block appears: only what is there as Enter is
+  // pressed flashes. A card added later just appears, and nothing replays.
+  const [play] = useState(() => on !== null && Date.now() - on < 3000);
+  if (on === null) return <>{children}</>;
   const delay = { animationDelay: `${at * FLASH_STEP}s` };
   return (
-    <div className="relative h-full animate-pop [&>:first-child]:h-full [&>:first-child]:w-full" style={delay}>
+    <div className={`relative h-full [&>:first-child]:h-full [&>:first-child]:w-full ${play ? 'animate-pop' : ''}`} style={play ? delay : undefined}>
       {children}
-      {!flat && (
+      {play && !flat && (
         <span aria-hidden style={delay}
           className="pointer-events-none absolute inset-0 rounded-2xl bg-gradient-to-br from-yellow-200 via-amber-200 to-orange-300
                      shadow-[0_0_40px_8px_rgba(251,191,36,0.55)] animate-[fade_0.75s_ease-out_reverse_both]" />
@@ -392,7 +395,7 @@ function Flash({ on, at, flat, children }: { on: boolean; at: number; flat?: boo
 
 /* ── The eight values ──────────────────────────────────────────────────── */
 
-function ValueGallery({ values, reveal = false }: { values: Value[]; reveal?: boolean }) {
+function ValueGallery({ values, reveal = null }: { values: Value[]; reveal?: number | null }) {
   const [open, setOpen] = useState<Value | null>(null);
   return (
     <>
@@ -404,7 +407,7 @@ function ValueGallery({ values, reveal = false }: { values: Value[]; reveal?: bo
         </p>
       </div>
       </Flash>
-      <div className={`grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 ${reveal ? '' : 'stagger'}`}>
+      <div className={`grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 ${reveal !== null ? '' : 'stagger'}`}>
         {values.map((v, i) => (
           <Flash key={v.key} on={reveal} at={2 + i}>
           <button type="button" onClick={() => setOpen(v)}

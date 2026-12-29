@@ -77,12 +77,9 @@ export function NominationsPage() {
   // The nomination screen opens behind an Enter button; pressing it flashes
   // everything in. Somebody who has already sent goes straight in.
   const [entered, setEntered] = useState(false);
-  const [reveal, setReveal] = useState(false);
-  const enter = () => {
-    setEntered(true); setReveal(true); setTab('mine');
-    // The flash plays once; after that the screen behaves as usual.
-    window.setTimeout(() => setReveal(false), 3200);
-  };
+  // When Enter was pressed: blocks on screen within the next few seconds flash in.
+  const [revealAt, setRevealAt] = useState<number | null>(null);
+  const enter = () => { setEntered(true); setRevealAt(Date.now()); setTab('mine'); };
 
   useEffect(() => {
     let live = true;
@@ -205,8 +202,8 @@ export function NominationsPage() {
 
       {form && tab === 'mine' && (entered || form.locked) && (
         <>
-          <Confetti run={reveal} />
-          <NominateScreen form={form} onSaved={setForm} onStepTwo={() => setTab('resolution')} reveal={reveal} />
+          <Confetti run={revealAt !== null} />
+          <NominateScreen form={form} onSaved={setForm} onStepTwo={() => setTab('resolution')} reveal={revealAt} />
         </>
       )}
       {form && tab === 'mine' && !entered && !form.locked && (
