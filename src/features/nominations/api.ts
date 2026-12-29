@@ -1,4 +1,4 @@
-/* Nominations - the server's shapes and the four calls that fetch them.
+/* APIS UPLIFT Stars - the server's shapes and the calls that fetch them.
 
    The rules (2 to 6 colleagues, 1 to 4 values each, never yourself) are the
    server's and arrive on the form answer. Nothing here hard-codes them: they
@@ -8,6 +8,21 @@ import { apiFetch } from '../portal/session';
 import { apiBase } from '../../apiBase';
 
 const API = `${apiBase()}/api/nominations`;
+
+/* ── What to call this round ──────────────────────────────────────────────
+   `monthLabel` is the cycle's OWN name and is '' until a super admin sets
+   one. It is **never** a calendar month: this is a company-wide exercise
+   somebody opens and closes, not something that happens every December, and
+   printing "December 2026" across the page said the opposite. See
+   `period_label` in the backend, which is the one place it is decided.
+
+   So every sentence carrying it has to read correctly with nothing there,
+   which is what these three are for. Do not interpolate `monthLabel`
+   directly into prose. */
+export const forPeriod = (l?: string) => (l ? ` for ${l}` : '');
+export const inPeriod = (l?: string) => (l ? ` in ${l}` : '');
+/** For a heading: the round's name, or a neutral word when it has none. */
+export const periodOr = (l: string | undefined, fallback: string) => (l || fallback);
 
 export interface Value { key: string; letter: string; name: string; meaning: string; in_uplift: boolean }
 export interface Person {
@@ -122,7 +137,7 @@ export async function downloadResults(month: string) {
 
 export const getCycles = () =>
   apiFetch(`${API}/cycles/`).then(r =>
-    body<{ cycles: CycleRow[]; thisMonth: string }>(r, 'Could not load the cycles'));
+    body<{ cycles: CycleRow[]; thisMonth: string; currentRound: string }>(r, 'Could not load the cycles'));
 
 export const saveCycle = (c: { month: string; title: string; opensOn: string | null; closesOn: string | null }) =>
   apiFetch(`${API}/cycles/`, {

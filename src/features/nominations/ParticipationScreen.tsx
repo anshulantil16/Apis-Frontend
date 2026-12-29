@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, Eraser, Loader2, MailWarning, Search, TriangleAlert, Users, X } from 'lucide-react';
 
-import { clearPerson, getParticipation } from './api';
+import { clearPerson, getParticipation, inPeriod } from './api';
 import type { PartData, PartPerson, Value } from './api';
 import { artFor, Avatar, Counter, Modal, Skeleton, Tile } from './ui';
 
@@ -116,7 +116,7 @@ export function ParticipationScreen({ month: thisMonth, values, canManage }: {
             <div className="flex flex-wrap items-end gap-3">
               <div>
                 <p className="text-[11.5px] font-bold uppercase tracking-wide text-slate-500">
-                  Taken part, {data.monthLabel}
+                  Taken part{data.monthLabel ? `, ${data.monthLabel}` : ''}
                 </p>
                 <p className="mt-1 text-[40px] font-black text-slate-900 leading-none tabular-nums">
                   <Counter to={data.counts.share} />%
@@ -315,7 +315,7 @@ export function ParticipationScreen({ month: thisMonth, values, canManage }: {
         <div className="rounded-xl bg-amber-50 ring-1 ring-amber-200 px-4 py-3 flex items-start gap-3">
           <TriangleAlert className="w-5 h-5 text-amber-700 flex-shrink-0 mt-0.5" />
           <p className="text-[13px] text-amber-900 leading-relaxed">
-            Their {clearing?.picks.length ?? 0} nominations for {data?.monthLabel} will be deleted and
+            Their {clearing?.picks.length ?? 0} nominations{inPeriod(data?.monthLabel)} will be deleted and
             <span className="font-black"> they will be able to send again</span>. Nobody else is affected.
             This is the fix for a mis-click; the nominations themselves cannot be brought back.
           </p>

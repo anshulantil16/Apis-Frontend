@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Crown, Download, Loader2, Lock, Medal, Megaphone, Trophy } from 'lucide-react';
 
-import { downloadResults, getResults } from './api';
+import { downloadResults, getResults, inPeriod } from './api';
 import type { ResultData, ResultRow, Winner } from './api';
 import { artFor, Avatar, Badge, Counter, Modal, Skeleton, Tile, ValueIcon } from './ui';
 
@@ -78,7 +78,7 @@ export function ResultsScreen({ month: thisMonth }: { month: string }) {
       {data && !data.rows.length && !loading && (
         <div className="rounded-2xl bg-white ring-1 ring-slate-200 px-6 py-16 text-center">
           <Trophy className="w-10 h-10 mx-auto text-amber-400 animate-float" />
-          <p className="mt-3 text-[15px] font-black text-slate-800">No nominations for {data.monthLabel} yet</p>
+          <p className="mt-3 text-[15px] font-black text-slate-800">No nominations{inPeriod(data.monthLabel)} yet</p>
           <p className="mt-1 text-[12.5px] text-slate-500">They appear here as colleagues send them in.</p>
         </div>
       )}
@@ -107,7 +107,7 @@ export function ResultsScreen({ month: thisMonth }: { month: string }) {
               </div>
 
               <div className="rounded-2xl bg-white ring-1 ring-slate-200 px-5 py-4">
-                <p className="text-[14px] font-black text-slate-900">Values ticked, {data.monthLabel}</p>
+                <p className="text-[14px] font-black text-slate-900">Values ticked{data.monthLabel ? `, ${data.monthLabel}` : ''}</p>
                 <p className="text-[11.5px] text-slate-500">How often each value was named across every nomination.</p>
                 <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2.5">
                   {data.values.map(v => {
@@ -224,7 +224,7 @@ function Champion({ rows, monthLabel }: { rows: ResultRow[]; monthLabel: string 
       <div className="relative text-center">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-400 to-orange-500
                          px-3 py-1 text-[11px] font-black uppercase tracking-wider text-white shadow">
-          <Crown className="w-3.5 h-3.5" />Most nominated · {monthLabel}
+          <Crown className="w-3.5 h-3.5" />Most nominated{monthLabel ? ` · ${monthLabel}` : ''}
         </span>
 
         <div className={`mt-5 flex flex-wrap items-end justify-center ${first.length > 1 ? 'gap-8' : 'gap-4'}`}>

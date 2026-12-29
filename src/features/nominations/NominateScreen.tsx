@@ -1,4 +1,4 @@
-/* The form: who you are nominating this month, and for which values.
+/* The form: who you are nominating this round, and for which values.
 
    It was a table - one row per colleague, the eight values as tick columns -
    which is the right shape for entering data about strangers and the wrong
@@ -12,7 +12,7 @@ import {
   Trash2, UserPlus, Users, X,
 } from 'lucide-react';
 
-import { getEveryone, saveForm } from './api';
+import { forPeriod, getEveryone, saveForm } from './api';
 import type { Form, Person, Value } from './api';
 import { artFor, Avatar, Confetti, Modal, Ring, ValueIcon } from './ui';
 
@@ -52,7 +52,7 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
 
   /* What stops a save, in the order somebody would fix it. The window comes
      first: there is no point telling somebody to tick another value when the
-     month closed last week. The server refuses either way — this is only so
+     round closed last week. The server refuses either way — this is only so
      the page can say which it is. */
   const shut = form.cycle.exists && !form.cycle.isOpen;
   const sent = form.locked;
@@ -60,7 +60,7 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
   const blank = rows.filter(r => !r.values.length);
   const problem =
     sent ? 'Your nominations are in. Thank you.'
-    : shut ? (form.cycle.whyShut || 'Nominations are closed for this month.')
+    : shut ? (form.cycle.whyShut || 'Nominations are closed just now.')
     : rows.length < form.min ? `Nominate at least ${form.min} colleagues — ${rows.length} so far.`
     : blank.length ? `Tick at least one value for ${blank[0].person.name}.`
     : '';
@@ -92,11 +92,11 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
           <CheckCircle2 className="w-6 h-6 text-teal-600 flex-shrink-0 mt-0.5" />
           <div>
             <p className="text-[15px] font-black text-teal-900">
-              Your nominations for {form.monthLabel} are in. Thank you.
+              Your nominations{forPeriod(form.monthLabel)} are in. Thank you.
             </p>
             <p className="mt-0.5 text-[12.5px] text-teal-800/90">
               Nominations are sent once, so these cannot be changed now. The results are published
-              when the month is announced.
+              once they are announced.
             </p>
           </div>
         </div>
@@ -105,7 +105,7 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
           <Lock className="w-5 h-5 text-slate-400 flex-shrink-0 mt-0.5" />
           <div>
             <p className="text-[14px] font-black text-slate-800">{form.cycle.whyShut}</p>
-            <p className="mt-0.5 text-[12.5px] text-slate-500">Nothing was sent from you this month.</p>
+            <p className="mt-0.5 text-[12.5px] text-slate-500">Nothing was sent from you.</p>
           </div>
         </div>
       ) : null}
@@ -115,7 +115,7 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
       <div className="flex flex-wrap items-center gap-4 rounded-2xl bg-white/90 backdrop-blur ring-1 ring-slate-200 px-5 py-4">
         <Ring done={rows.length} need={form.min} max={form.max} />
         <div className="min-w-0">
-          <p className="text-[16px] font-black text-slate-900">Your nominations for {form.monthLabel}</p>
+          <p className="text-[16px] font-black text-slate-900">Your nominations{forPeriod(form.monthLabel)}</p>
           <p className="text-[12.5px] text-slate-500">
             {form.min} to {form.max} colleagues · up to {form.maxValues} values each · you cannot nominate yourself
           </p>
@@ -179,7 +179,7 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
         title="Send these nominations?"
         art={<span className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white
                               flex items-center justify-center shadow-lg"><Award className="w-6 h-6" /></span>}
-        subtitle={`${rows.length} colleagues for ${form.monthLabel}.`}
+        subtitle={`${rows.length} colleagues${forPeriod(form.monthLabel)}.`}
         footer={
           <div className="flex flex-wrap gap-2 justify-end">
             <button type="button" onClick={() => setConfirming(false)}
@@ -197,7 +197,7 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
         <div className="rounded-xl bg-amber-50 ring-1 ring-amber-200 px-4 py-3 flex items-start gap-3">
           <TriangleAlert className="w-5 h-5 text-amber-700 flex-shrink-0 mt-0.5" />
           <p className="text-[13px] text-amber-900 leading-relaxed">
-            <span className="font-black">You can only send once this month.</span> Check the names and the
+            <span className="font-black">You can only send once.</span> Check the names and the
             values below — they cannot be changed afterwards.
           </p>
         </div>
@@ -229,7 +229,7 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
         remaining={form.max - rows.length} onPick={add} />
 
       <Modal open={!!done} onClose={() => setDone(null)} title="Thank you"
-        subtitle={`Your nominations for ${form.monthLabel} are in.`}
+        subtitle={`Your nominations${forPeriod(form.monthLabel)} are in.`}
         footer={
           <button type="button" onClick={() => setDone(null)}
             className="w-full rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-4 py-2.5 text-[13px] font-black text-white">
@@ -245,8 +245,8 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
             You nominated {done?.length} {done?.length === 1 ? 'colleague' : 'colleagues'}
           </p>
           <p className="mt-1 text-[12.5px] text-slate-500">
-            That is your one send for {form.monthLabel}. The results are published when the month
-            is announced.
+            That is your one send{forPeriod(form.monthLabel)}. The results are published once
+            they are announced.
           </p>
         </div>
         <div className="mt-4 space-y-2 stagger">

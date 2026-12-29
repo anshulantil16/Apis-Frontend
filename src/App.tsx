@@ -78,7 +78,7 @@ const VIEW_META: Record<AppView, { title: string; subtitle: string }> = {
   'npd-tracker':     { title: 'NPD Master Tracker',   subtitle: 'New Product Development' },
   'manpower-plan':   { title: 'Manpower Planning',     subtitle: 'Sanctioned headcount and requests' },
   'sign-ins':        { title: 'Sign-ins',             subtitle: 'Who signs in to the intranet' },
-  'nominations':     { title: 'Nominations',          subtitle: 'Nominate colleagues for our values' },
+  'nominations':     { title: 'APIS UPLIFT Stars',    subtitle: 'Nominate colleagues who live our values' },
   'identity-cards':  { title: 'Identity Cards',       subtitle: 'Every saved employee ID card' },
   'insurance':       { title: 'Medical Insurance',   subtitle: 'Health cover & claims' },
   'attendance':      { title: 'Attendance',          subtitle: 'Live from Pocket HRMS' },
@@ -187,7 +187,9 @@ function Workspace({ session }: { session: { user: PortalUser; signOut: () => vo
      in, so a tool added since was refused here though the sidebar showed it. */
   const mayOpen = (v: AppView) =>
     session.user.is_superadmin
-    // Nominations is every employee's, like Wishes: no grant to open it.
+    // UPLIFT Stars is every employee's, like Wishes: no grant to open it.
+    // The view id stays 'nominations' -- it is paired with the API base and
+    // the AppKey value, and renaming it would rewrite live grants.
     || v === 'nominations'
     || (v !== 'admin-console' && session.user.allowed_apps.includes(v));
 
