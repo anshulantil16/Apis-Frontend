@@ -343,7 +343,7 @@ export function ParticipationScreen({ month: thisMonth, values, canManage }: {
       </Modal>
 
       <Modal open={!!clearing} onClose={() => setClearing(null)}
-        title={`Clear ${clearing?.name ?? ''}'s submission?`}
+        title={`Clear ${clearing?.name ?? ''}'s round?`}
         art={<span className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
                <Eraser className="w-6 h-6" /></span>}
         footer={
@@ -362,9 +362,10 @@ export function ParticipationScreen({ month: thisMonth, values, canManage }: {
         <div className="rounded-xl bg-amber-50 ring-1 ring-amber-200 px-4 py-3 flex items-start gap-3">
           <TriangleAlert className="w-5 h-5 text-amber-700 flex-shrink-0 mt-0.5" />
           <p className="text-[13px] text-amber-900 leading-relaxed">
-            Their {clearing?.picks.length ?? 0} nominations{inPeriod(data?.monthLabel)} will be deleted and
-            <span className="font-black"> they will be able to send again</span>. Nobody else is affected.
-            This is the fix for a mis-click; the nominations themselves cannot be brought back.
+            Their {clearing?.picks.length ?? 0} nominations{inPeriod(data?.monthLabel)}
+            {clearing?.resolution ? ' and their resolution' : ''} will be deleted and
+            <span className="font-black"> they will be able to take part again</span>. Nobody else is
+            affected. This is the fix for a mis-click; neither can be brought back.
           </p>
         </div>
       </Modal>

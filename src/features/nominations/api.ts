@@ -1,6 +1,6 @@
 /* UPLIFT Stars - the server's shapes and the calls that fetch them.
 
-   The rules (2 to 6 colleagues, 1 to 4 values each, never yourself) are the
+   The rules (2 to 8 colleagues, 1 to 4 values each, never yourself) are the
    server's and arrive on the form answer. Nothing here hard-codes them: they
    are mirrored on screen so the Save button can say what is missing, and the
    server refuses anything that gets past it. */
@@ -131,6 +131,10 @@ export interface ResultData {
 }
 export interface CycleRow extends CycleBlock {
   month: string; monthLabel: string; nominations: number;
+  /* Step 2's rows. Counted separately so Reset can enable on a round whose
+     nominations are already gone -- without these the button read "nothing
+     to delete" over two full tables. */
+  resolutions: number; awards: number;
 }
 export interface PartDept { department: string; people: number; nominated: number; share: number }
 export interface Pick { person: Person; values: string[]; reason: string }
