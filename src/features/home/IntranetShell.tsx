@@ -10,7 +10,7 @@
  * product. If you are adding a new tool, add it to QUICK_ACCESS/NAV_GROUPS in
  * IntranetHomeShared.tsx and render its body as `children` here.
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { portalFetch, type PortalUser } from '../portal/session';
 import { WelcomeToast, WelcomeNotification } from './WelcomeToast';
 import { WishNotifications, useMyWishes } from './wishes';
@@ -18,8 +18,8 @@ import { isWelcomePreview, markWelcomed } from './welcome';
 import {
   Search, Bell, ChevronDown, ChevronLeft, ChevronRight, Home as HomeIcon, Building2, Command, CornerDownLeft,
   HelpCircle, User, Network, ShieldCheck, HeartPulse, CalendarDays, Quote, X, LogOut, Crown, Images, Calculator, UserSearch, ClipboardList, BarChart3,
-  MessageSquare,
-  Users, Landmark, MapPin, Mail, Phone, CalendarClock, Gift, UserCheck, Stamp, Factory,
+  MessageSquare, Award, IdCard,
+  Users, UsersRound, Landmark, MapPin, Mail, Phone, CalendarClock, Gift, UserCheck, Stamp, Factory,
 } from 'lucide-react';
 import {
   QUICK_ACCESS, NAV_GROUPS, COMING_SOON, SOCIAL_LINKS, IH_STYLES, dailyQuote, type QuickAccessId,
@@ -32,11 +32,13 @@ import { TodayPunch } from '../attendance/TodayPunch';
    screen into the shell bundle and undo its lazy load. */
 import { ChatToasts } from '../chat/ChatToasts';
 import { useChatAlerts } from '../chat/alerts';
+/* Lazy: it carries the QR code library, which nothing else in the shell needs. */
+const MyIdCard = lazy(() => import('./MyIdCard').then(m => ({ default: m.MyIdCard })));
 import { useScrollRailHidden } from './scrollRailStore';
 
 /* Views the shell can highlight. 'home' plus every tool id, plus a couple of
    sub-views that live under a parent tool (approvals sits under letters). */
-export type ShellView = QuickAccessId | 'home' | 'offer-approvals' | 'apis-tree' | 'policies' | 'apis-wall' | 'talent-match' | 'ctc-calculator' | 'npd-tracker' | 'sign-ins' | 'insurance' | 'attendance' | 'manpower' | 'chat' | 'admin-console';
+export type ShellView = QuickAccessId | 'home' | 'offer-approvals' | 'apis-tree' | 'policies' | 'apis-wall' | 'talent-match' | 'ctc-calculator' | 'npd-tracker' | 'manpower-plan' | 'sign-ins' | 'nominations' | 'identity-cards' | 'insurance' | 'attendance' | 'manpower' | 'chat' | 'admin-console';
 
 interface Props {
   active: ShellView;
@@ -263,6 +265,7 @@ export function IntranetShell({ active, onNavigate, children, subNav, title, sub
                                 userName, onSignOut, isSuperadmin, allowedApps, user }: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [cardOpen, setCardOpen] = useState(false);
   /* A plain scrollbar on every page, but not on a tool's sign-in screen. */
   const hideScrollbar = useScrollRailHidden();
   const canOpen = (id: string) => isSuperadmin || !allowedApps || allowedApps.includes(id);
@@ -736,6 +739,16 @@ export function IntranetShell({ active, onNavigate, children, subNav, title, sub
                 </button>
               )}
 
+              {canOpen('manpower-plan') && (
+                <button onClick={() => go('manpower-plan')} title="Manpower Planning — sanctioned headcount and requests"
+                  className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[12px] font-bold transition-all
+                             ${active === 'manpower-plan'
+                               ? 'bg-white/10 text-amber-300 ring-1 ring-amber-500/30'
+                               : 'text-amber-50/80 hover:bg-white/10 hover:text-white'}`}>
+                  <UsersRound className="w-3.5 h-3.5" />Manpower Planning
+                </button>
+              )}
+
               {/* Who signs in, day by day. A superadmin always; anyone else
                   only when granted "Sign-ins" in Admin Console. */}
               {canOpen('sign-ins') && (
@@ -745,6 +758,28 @@ export function IntranetShell({ active, onNavigate, children, subNav, title, sub
                                ? 'bg-white/10 text-amber-300 ring-1 ring-amber-500/30'
                                : 'text-amber-50/80 hover:bg-white/10 hover:text-white'}`}>
                   <BarChart3 className="w-3.5 h-3.5" />Sign-ins
+                </button>
+              )}
+
+              {/* Every employee nominates colleagues for the values - no grant
+                  needed (the results are, inside the page). */}
+              <button onClick={() => go('nominations')} title="Nominations — nominate colleagues for our values"
+                className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[12px] font-bold transition-all
+                           ${active === 'nominations'
+                             ? 'bg-white/10 text-amber-300 ring-1 ring-amber-500/30'
+                             : 'text-amber-50/80 hover:bg-white/10 hover:text-white'}`}>
+                <Award className="w-3.5 h-3.5" />Nominations
+              </button>
+
+              {/* Everybody's saved ID card. A superadmin always; anyone else
+                  only when granted "Identity Cards" in Admin Console. */}
+              {canOpen('identity-cards') && (
+                <button onClick={() => go('identity-cards')} title="Identity Cards — every saved employee ID card"
+                  className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[12px] font-bold transition-all
+                             ${active === 'identity-cards'
+                               ? 'bg-white/10 text-amber-300 ring-1 ring-amber-500/30'
+                               : 'text-amber-50/80 hover:bg-white/10 hover:text-white'}`}>
+                  <IdCard className="w-3.5 h-3.5" />Identity Cards
                 </button>
               )}
 
@@ -1045,6 +1080,12 @@ export function IntranetShell({ active, onNavigate, children, subNav, title, sub
                                    text-slate-600 hover:bg-amber-50 hover:text-amber-700 transition-colors">
                         <User className="w-4 h-4" /> My Profile
                       </button>
+                      <button onClick={() => { setMenuOpen(false); setCardOpen(true); }}
+                        className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-[13px] font-bold
+                                   text-slate-600 hover:bg-amber-50 hover:text-amber-700 transition-colors
+                                   border-t border-slate-100">
+                        <IdCard className="w-4 h-4" /> Identity Card
+                      </button>
                       {onSignOut && (
                         <button onClick={() => { setMenuOpen(false); onSignOut(); }}
                           className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-[13px] font-bold
@@ -1064,6 +1105,7 @@ export function IntranetShell({ active, onNavigate, children, subNav, title, sub
         <div className={`${hideScrollbar ? 'ih-scroll-clean' : 'ih-scroll-bar'} flex-1 min-h-0 overflow-y-auto overflow-x-hidden`}>{children}</div>
         {welcomeVisible && user && <WelcomeToast user={user} onClose={() => setWelcomeOpen(false)} />}
         {profileOpen && <MyProfileCard onClose={() => setProfileOpen(false)} />}
+        {cardOpen && <Suspense fallback={null}><MyIdCard onClose={() => setCardOpen(false)} /></Suspense>}
       </main>
 
       <ChatToasts toasts={chat.toasts} onDismiss={chat.dismiss}

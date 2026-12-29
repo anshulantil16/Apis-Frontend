@@ -299,8 +299,7 @@ export function PunchPopup({ employeeCode }: { employeeCode?: string }) {
                     </p>
                   )}
 
-                  <div className="mt-5 flex items-center justify-between gap-3">
-                    <p className="text-[11px] text-slate-400 flex items-center gap-1"><Clock className="w-3 h-3" /> Shift: 8 h 30 min from 9:30 AM</p>
+                  <div className="mt-5 flex items-center justify-end gap-3">
                     <button onClick={closeIn} className="rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold px-5 py-2">Got it</button>
                   </div>
                 </div>

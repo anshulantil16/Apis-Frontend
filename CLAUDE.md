@@ -586,12 +586,19 @@ real register was in it.
 - The chart hues are the validated 600-level steps as published
   (`#0d9488`, `#f59e0b`, `#e11d48`, `#7c3aed`). Do not re-pick them by eye.
 
-## The punch popup is a pilot, and the server decides who sees it
+## The punch popup is for everyone now, and the server still decides
 
 `PunchPopup` (mounted once in `IntranetShell`) and `TodayPunch` (in My Profile)
-both read `/api/attendance/my-punch/` through `fetchMyPunch`. While the feature
-is being piloted the server answers only certain departments — the list lives
-there and is deliberately **not** copied into TypeScript, so there is one of it.
+both read `/api/attendance/my-punch/` through `fetchMyPunch`.
+
+**The department pilot ended on 29-12-2026 and the popup now serves every
+employee.** Nothing in this repo changes for that, which is the whole point of
+how it was built: who the feature is for was never copied into TypeScript, so
+opening it was one line on the server and no frontend release at all. Do not
+add a list here now either — `'denied'` stays the one thing the page knows, and
+the server stays the only authority. It also remains off entirely on a server
+whose `.env` does not set `PUNCH_POPUP_ENABLED`, so the two screens must keep
+handling a refusal however widely the feature is enabled.
 
 `fetchMyPunch` therefore has three answers, and the middle one is the one that
 bites:
@@ -615,3 +622,371 @@ that are extra time, and `extraMs()` (early + after the shift end) is the only
 extra-time figure. The "Extra time" popup needs a completed shift — early
 minutes alone on a short day are not "stayed extra". The backend's
 `my-punch/` returns the same `shiftStart` / `earlyMinutes`.
+
+## Manpower Planning (`src/features/manpowerplan/`)
+
+Sanctioned headcount, who is actually on the floor, and the requests to go
+past the plan — a different tool from Plant Manpower, which is the daily
+register of hours. Granted separately (`AppKey.MANPOWER_PLAN`, view id
+`manpower-plan`). Five screens behind one header: The plan, Requests,
+Workforce, Analytics, Setup, each its own file beside `ManpowerPlanPage.tsx`,
+which is the shell and nothing else.
+
+**The tabs are drawn from `/me/`, never guessed.** `Me.rights` is the list of
+what the server will let this person do and the shell shows the screens those
+rights reach. It is **not** the security boundary — the server checks the same
+right again on every call — so nothing in here may infer a right from a level,
+a department or a job title, and when in doubt the tab is hidden and the person
+asks. `me.source === 'default'` means nobody has set their rights yet, and the
+page says so rather than looking broken.
+
+**A field somebody may not see is absent from the payload, not blank.** A
+supervisor without the attendance right gets workforce rows with no `inTime`
+key and `canSeeTimes: false`; the columns then do not exist. **Never
+`?? '—'` on a missing punch** — that turns "you may not see this" into "they
+did not swipe", about a named colleague.
+
+Other rules the screens keep:
+
+- **Cards count the scope, tables count the filter.** The workforce KPI tiles
+  are toggles and their counts come from the pre-filter set, so clicking one
+  does not zero the others — the same contract as the attendance dashboards.
+- **The level is the preset and a tick is the exception.** The rights editor
+  shows what the level grants and records only departures from it, ringed in
+  amber. `manage_access` / `manage_ladder` are disabled below the Administrator
+  level, matching the server, which strips them whatever the dict says.
+- Lateness chips say "late (shift unknown)" where the feed has no shift
+  column. Keep the qualifier — the figure is assumed, not measured.
+- Chart hues come from `HUE` in `ui.tsx`: the already-validated teal / amber /
+  rose / violet. **Do not re-pick them by eye and do not add a fifth.** Amber is
+  the one under 3:1 contrast on white, which is why every bar drawn in it
+  prints its number beside it.
+- Light ground, like the rest of the intranet. The header rail is a faint
+  gradient, not a dark slab — Plant Manpower was built dark once and had to be
+  redone.
+- **Nothing on this page computes a headcount.** Sanctioned, approved extras,
+  actual and the gap all come from `/overview/`, so a tile, a table row and a
+  total cannot disagree — same rule as the Plant Manpower dashboard.
+- **The two warning panels are the product, not noise.** `headcount.partial`
+  means the punch feed could not be read and the actual column counts only
+  people with an intranet account; `headcount.unmatched` lists the department
+  spellings nobody could be filed under, with counts. Removing either turns a
+  data-source problem into what looks like a department under strength. The
+  fix is in HRMS, and the panel is how anybody learns that.
+- A sub-department whose signed Total is not the sum of its own columns is
+  flagged **"does not add up"** with the note beside it, never corrected.
+- The ladder chips show all four rungs from the moment a request is raised,
+  with the current one ringed: a `skipped` rung (the raiser's own) renders as
+  `—`, not a tick, because they did not approve it.
+- Dates are built with the local `iso()` helper, never `toISOString()` — in
+  IST that returns yesterday for anything before 05:30.
+- Table rows that expand use a keyed `<Fragment>`, not `<>`: a bare fragment
+  cannot carry a key and React then re-renders the wrong row on expand.
+- **Six screens now, not five.** People flow (`MovementScreen.tsx`) sits
+  behind the same `view_analytics` right as Analytics.
+- **The plan and the board are joined.** A department drawer offers "See the
+  people", which switches tab and seeds the board's existing debounced search
+  with the department name — rather than inventing a second filter the server
+  would have to learn. It is offered only with `view_people`.
+
+### The plan opens on one figure, not four tiles
+
+`Hero` in `ui.tsx` replaced the four equal cards at the top of the Overview.
+The question that screen exists to answer is "are we under our number or over
+it", and four cards in a row gave it no more weight than the three figures
+that qualify it. The accent is a 3px hairline across the top, not a filled
+panel — light ground, same rule as everywhere else here.
+
+**`Stack` draws at most three segments and every one of them is labelled.**
+The signed budget splits five ways and five categorical hues cannot be drawn
+honestly: the validator FAILS a fifth — slate is chroma 0.041, under the floor,
+so it reads grey. The five columns are therefore grouped into On roll /
+Contract / Upcoming (teal, violet, amber: all checks pass, ΔE 21.0 worst
+adjacent under CVD), and the five-way figures stay in the sub-department
+table where they came from. Do not add a fourth segment to it.
+
+`Spark` is the short monthly series. **A month with nobody is a flat tick, not
+an omission** — a quiet month and a missing month must not look the same.
+
+### People flow says what it cannot know
+
+The screen carries two panels that are the product, not small print: there are
+**no leavers** (HRMS is asked for active people only and the portal holds no
+exit date, so an attrition figure would be invented), and the counts are of the
+**intranet directory**, which is the on-roll population — most contract workers
+have no account. Both panels stay.
+
+`monthLabel()` builds '2026-07' → 'Jul' from the string. **Never
+`new Date(month)`** — that parses as UTC midnight and in IST renders the month
+before.
+
+### Detail comes forward; the list stays put
+
+`ui.tsx` carries two dialog shells and they are not interchangeable:
+
+- **`Modal` is a decision.** It interrupts: raise a request, confirm a
+  rejection or a withdrawal, correct a signed figure.
+- **`Drawer` is a reading.** It slides in beside the list you came from,
+  because the next thing you want is usually the row below — which is why
+  every drawer has **Previous / Next**, and why they step through the
+  *filtered* list rather than the whole one.
+
+Both run through `useLayer`: Escape closes, the page behind stops scrolling,
+the backdrop is clickable, focus moves into the panel and returns to where it
+was. The scroll lock **restores the previous `overflow` rather than clearing
+it**, so a confirm opened over a drawer does not unlock the page as it closes.
+
+Three screens were rebuilt onto this and the reason is the same each time: a
+department used to expand inline and push twenty rows down the page, and a
+request rendered as a tall card carrying its reason, four rungs, every note
+and up to four controls — twelve of those is a page nobody reaches the bottom
+of, and the one waiting on you looked like the eleven that were not.
+
+### Filters, sorting, and what the toolbar owes you
+
+`Toolbar` is the sticky bar: controls on the left, **"n of m shown"** on the
+right, and a Clear filters button that appears only once something is
+narrowed. Never ship a filter without that count — narrowing to nothing and
+not knowing why is how people decide a screen is broken.
+
+- **Facets are built from the rows actually present**, never from the master.
+  A department dropdown offering twenty where the board holds three is a list
+  that mostly answers "nobody".
+- `Toggle` carries its own count and **disables at nil rather than hiding** —
+  a filter that disappears when empty makes the row of them move under the
+  cursor.
+- `useSort` holds the sorting. Pressing the column in force flips direction; a
+  new column starts **descending**, which for every figure here ("biggest
+  gap", "longest waiting", "most people") is what somebody wants first.
+- `SortHead` shows its arrow **only on the column in force**. Three greyed
+  arrows across a header row read as decoration and stop meaning "press me".
+- Blanks sort last in both directions: an empty punch time is not an early
+  arrival, and a decided request has no waiting time.
+
+### Donut and Funnel
+
+Same colour rule as `Stack`: **three parts, four at the very most, each
+labelled with its own number**, in the validated order teal → violet → amber.
+Two consequences already in the code — Analytics draws rejected and withdrawn
+as one slice, and the workforce donut leaves lateness out entirely, because
+somebody who came in late is *also* on the floor or gone home and one person
+cannot sit in two parts of one whole.
+
+`Funnel` is plain bars on one scale with the **drop named between them**, not
+a tapering polygon: a taper encodes the same number twice, in width and in
+area, and the area always lies.
+
+### Toasts, and `Skeleton`
+
+Actions in here send mail and change what other people see. The old screens
+answered a press by quietly re-fetching, which looks identical to a press that
+did nothing. `useToasts` lives in the shell and `push` is handed down;
+**errors stay until dismissed, successes clear themselves** — nobody needs to
+sweep up good news. Say what actually happened ("Reminder mailed to …",
+"Recorded 3 of 5 as joined"), not "Saved".
+
+`Skeleton` replaced the "Reading the plan…" line. Every screen here is a row
+of tiles over a table and drawing that shape while it loads is the difference
+between waiting and wondering.
+
+### The roster panel says what it cannot name
+
+The department drawer carries "Who these people are" — the named roster behind
+the signed figure, from `GET /roster/` (`getRoster`). Three rules:
+
+- **It is fetched lazily, once, and only on the first drawer opened** by
+  somebody with `view_people`. It is four hundred rows of people and nobody
+  reading the twenty-row table needs them. A failed fetch renders **nothing**:
+  the drawer still answers the question it was opened for.
+- **`sheetLoaded` false prints an amber paragraph, not a smaller number.** The
+  signed workbook holds ~400 contract workers with no intranet account, so a
+  directory-only roster is a floor and the panel says so. Removing that
+  paragraph turns a missing data source into a department that looks staffed.
+- **`present === null` renders an em-dash and the feed caveat**, never 0 —
+  same rule as the actual column. Nobody is called absent on a feed that
+  could not be read.
+
+`allowed − named` is printed as a real gap: the difference between what was
+signed for and the people anybody can name today, which is the number that
+gets the workbook loaded.
+
+### Reminders, and a request that ran out
+
+`canRemind` on a row is the server's own answer, cooldown included, so the
+button is hidden rather than pressed and refused. **The confirmation must
+outlive the button**: the button disappears the moment the reminder lands
+(the server starts a cooldown), and a confirmation rendered inside the same
+block vanishes with it, which reads as nothing having happened. It is a toast
+now, which is outside the drawer entirely and survives the drawer closing too.
+
+`expired` is approved **and** past the date it was needed to. It is still
+labelled Approved by the server, because expiry is a fact about today's date
+and not a status — the `ran out` chip is the only thing that stops it reading
+identically to a live approval. The Requests filters gained **Urgent** and
+**Ran out** alongside the five that were there.
+
+## Nominations (`src/features/nominations/`)
+
+Sidebar entry right under Sign-ins, shown to **everybody** (no `canOpen`);
+App.tsx's `mayOpen` lets `'nominations'` through for the same reason. Three
+screens behind one header, each its own file beside `NominationsPage.tsx`,
+which is the shell and the tabs and nothing else:
+
+- **My nominations** — open to everyone.
+- **Results** and **Taking part** — shown only when the form's own answer says
+  `canSeeResults`. That flag is the server's; nothing here infers it from a
+  level, a department or a job title, and the server checks the grant again on
+  every call.
+
+The rules (2 to 6 colleagues, 1 to 4 values each, nobody twice, never
+yourself) arrive on the form answer and are mirrored here **only so the button
+can say what is missing** — `api.ts` hard-codes none of them.
+
+### It is a deck of cards, not a table
+
+It shipped as a table: one row per colleague, the eight values as tick
+columns. That is the right shape for entering data about strangers and the
+wrong one for this — what is being filled in is a short list of *colleagues*,
+so each is now a card big enough to recognise, with the values as chips you
+press. The save bar is `sticky bottom-3`, because with six cards the button
+sat below the fold at exactly the moment somebody had finished.
+
+### Avatars are initials, and that is not a shortcut
+
+**There are no employee photographs anywhere in this system.** HRMS sends no
+photo field and the portal's only photos sit on `accounts.TreeProfile`, keyed
+by an org-chart slug that cannot be joined back to an employee code. `Avatar`
+in `ui.tsx` therefore draws initials on a gradient derived from the person's
+**employee code** — so the same colleague is the same colour on every screen
+and in every month — and nothing pretends to be a face. If HRMS ever gains a
+photo URL, that component is the single place that has to learn about it.
+
+Those eight gradients are **decorative identity, not a data encoding**: no
+figure is read off one, so the chart-palette rules elsewhere in this file
+deliberately do not apply to them. The charts on these screens (the value bars,
+the participation bars) are single-hue and print their own number beside them.
+
+### The picker can be browsed, not only searched
+
+A search box with nothing typed into it is what makes a directory of 664
+people feel empty, and most people cannot spell the name of a colleague two
+plants away. `PickerModal` puts the departments down the side from
+`GET /departments/` and lists everybody in one on a press; the search still
+needs two letters, because that is the server's rule for an unscoped search.
+
+### Motion comes from the shared vocabulary
+
+`animate-pop`, `animate-rise`, `.stagger`, `.hover-lift`, `.sheen`,
+`animate-grow-x` and `animate-confetti` are all already in `index.css`, and
+`prefers-reduced-motion` switches every one of them off there. Nothing in this
+feature defines a keyframe of its own, and `Counter` checks the same media
+query itself before animating a figure.
+
+`Confetti` is pointer-events-none and unmounts itself after 1.6s, so it can
+never sit over the page swallowing clicks.
+
+### Taking part says what it cannot ask of anybody
+
+The participation screen's amber panel is the product, not small print: the
+~50 colleagues HRMS has no email address for **cannot sign in**, so they are
+outside the share and outside the "yet to nominate" list. Chasing them would
+name people nobody can reach. Keep that panel — the fix is an address in HRMS,
+and the panel is how anyone learns that.
+
+### Four tabs, and the server answers for each separately
+
+`TABS` in `NominationsPage.tsx` carries a `shown(form)` predicate per tab and
+**never infers one answer from another**:
+
+- **My nominations** — everybody.
+- **Results** — `canSeeResults` (the grant) **or** `resultsPublic` (the month
+  has been announced to everyone). Those are two different reasons and the
+  payload differs: an announced month arrives with no `by` on any row, so
+  `ResultRow.by` is optional and the drawer says so rather than rendering an
+  empty list.
+- **Taking part** — `canSeeResults` only.
+- **Setup** — `canManage`, which is the superadmin.
+
+All four are redrawn from `/me/` and none is a security boundary — the server
+checks again on every call.
+
+### The window, on the form
+
+`form.cycle` carries `isOpen`, `closesOn` and `whyShut`. When the month is
+shut the form renders read-only — no picker, no chips, no remove button — and
+says the nominations already sent still count. `whyShut` is the server's own
+sentence; the page does not compose its own, because the two would drift and
+the server is the one that refuses.
+
+**The closing date is shown while the month is open, not only after it
+shuts.** A deadline nobody saw until it passed is not a deadline.
+
+### Announcing is the consequential button in Setup
+
+It asks first, and the dialog says exactly what becomes visible — the winner
+of each value and the counts — and what does not: **who nominated whom stays
+private**. That sentence is the product. It can be taken back, and the screen
+says so, because the usual reason to announce is a mistake about the month.
+
+### Sent once — the form is read-only afterwards
+
+`form.locked` is true once this employee has sent their set, and the form
+renders read-only on it: no picker, no chips, no remove. **It is a one-way
+door, so there is a confirmation in front of it** listing every name and
+value about to be sent. A lock with no confirmation is a trap rather than a
+rule, and there is no unlock anywhere in the tool.
+
+`locked` (this person has sent) and `cycle.isOpen` (the month's window) are
+different facts and both make the form read-only. `locked` wins the message,
+because it is the one about them.
+
+Nothing on the page says "you can change this until…" any more. It could not,
+and saying so was the version of this that existed first.
+
+### Taking part is the admin view of the submissions
+
+One payload, filtered in the browser: a search box, a Submitted / Not yet /
+Everyone toggle, and a department dropdown whose options come **from the rows
+actually present**, never from a master list. The toolbar always prints
+"n of m shown" and the Clear button appears only once something is narrowed —
+narrowing to nothing and not knowing why is how people decide a screen is
+broken.
+
+A submitted row opens a popup with what that person actually sent. Pressing a
+department in the rollup underneath sets the filter above rather than being a
+second, separate way to narrow the same list.
+
+### The picker is alphabetical, not department-wise
+
+It browsed departments once. People think of a colleague by their name, and
+the HRMS department column is blank on enough records that browsing it hid
+people. It is now the whole directory from `people/?all=1` — one fetch,
+filtered in the browser so typing is instant — with an A–Z rail that offers
+**only letters somebody actually has**, and names grouped under their initial.
+
+The department still prints under a name as a disambiguator, because two
+people here do answer to the same name. Nothing is organised by it.
+
+### The results screen is two screens
+
+`data.withBy` decides which, and it is **the server's answer, not a toggle**:
+true only where the `by` lists were sent, which is exactly the results grant.
+
+- **Everybody** gets `Champion` (most nominated, big, ties shown as ties) and
+  `WinnersBoard` (the eight value winners). That is the whole page for them.
+- **The grant** gets those first, then a labelled "The detail" section: the
+  count tiles, the values-ticked bars, the full leaderboard and the Excel.
+
+It was one screen for both, and an employee opening an announced month was
+handed three stat tiles, a bar chart and a leaderboard of everybody — a
+dataset with the answer somewhere inside it. Someone reading to find out who
+won and someone reading to run the activity want different pages.
+
+### Undoing a send
+
+The eraser beside a submitted row on **Taking part** clears one person
+(`canManage` only) and the confirm says they will be able to send again.
+**Reset** on a Setup row deletes the whole month and needs `RESET` typed in —
+the button is disabled, with a reason in its tooltip, on a month that is
+announced or empty. The server checks the typed word and the announcement
+again, so neither guard lives only here.

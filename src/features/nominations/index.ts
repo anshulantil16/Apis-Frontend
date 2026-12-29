@@ -1,0 +1,1 @@
+export { NominationsPage } from './NominationsPage';
