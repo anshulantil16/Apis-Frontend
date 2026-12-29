@@ -133,9 +133,11 @@ export function ParticipationScreen({ month: thisMonth, values, canManage }: {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 stagger">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 stagger">
             <Tile label="Have submitted" value={data.counts.nominated} tone="teal" />
             <Tile label="Not submitted yet" value={data.counts.yetToNominate} tone="amber" />
+            <Tile label="Took a resolution" value={data.counts.resolutions} tone="teal"
+              hint="Optional, so this is lower than the submissions" />
             <Tile label="Cannot sign in" value={data.counts.noEmail} tone="rose"
               hint="No email address in HRMS" />
           </div>
@@ -272,25 +274,42 @@ export function ParticipationScreen({ month: thisMonth, values, canManage }: {
             </p>
             <div className="mt-3 space-y-2">
               {open.picks.map((k, i) => (
-                <div key={i} className="rounded-xl ring-1 ring-slate-200 px-3.5 py-3 flex items-center gap-3">
-                  <Avatar name={k.person.name} seed={k.person.employeeCode} size="md" ring />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[13.5px] font-black text-slate-900 truncate">{k.person.name}</p>
-                    <p className="text-[11.5px] text-slate-500 truncate">
-                      {[k.person.employeeCode, k.person.department].filter(Boolean).join(' · ')}
+                <div key={i} className="rounded-xl ring-1 ring-slate-200 px-3.5 py-3">
+                  <div className="flex items-center gap-3">
+                    <Avatar name={k.person.name} seed={k.person.employeeCode} size="md" ring />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[13.5px] font-black text-slate-900 truncate">{k.person.name}</p>
+                      <p className="text-[11.5px] text-slate-500 truncate">
+                        {[k.person.employeeCode, k.person.department].filter(Boolean).join(' · ')}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-1 justify-end max-w-[55%]">
+                      {k.values.map(v => (
+                        <span key={v} className={`rounded-lg px-2 py-1 text-[11px] font-black text-white
+                                                  bg-gradient-to-r ${artFor(v).grad}`}>
+                          {label[v] ?? v}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  {k.reason && (
+                    <p className="mt-2 pl-[3.25rem] text-[12px] text-slate-600 leading-relaxed italic">
+                      “{k.reason}”
                     </p>
-                  </div>
-                  <div className="flex flex-wrap gap-1 justify-end max-w-[55%]">
-                    {k.values.map(v => (
-                      <span key={v} className={`rounded-lg px-2 py-1 text-[11px] font-black text-white
-                                                bg-gradient-to-r ${artFor(v).grad}`}>
-                        {label[v] ?? v}
-                      </span>
-                    ))}
-                  </div>
+                  )}
                 </div>
               ))}
             </div>
+            {open.resolution && (
+              <div className="mt-4 rounded-xl bg-teal-50 ring-1 ring-teal-200 px-4 py-3">
+                <p className="text-[11px] font-black uppercase tracking-wide text-teal-700">
+                  Their resolution for the year ahead
+                </p>
+                <p className="mt-1 text-[13px] font-semibold text-teal-900 leading-relaxed italic">
+                  “{open.resolution}”
+                </p>
+              </div>
+            )}
           </>
         )}
       </Modal>

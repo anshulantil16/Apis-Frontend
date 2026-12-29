@@ -11,10 +11,10 @@
    `data.withBy` is the discriminator and it is the server's: it is true only
    where the `by` lists were sent, which is exactly the grant. */
 import { useCallback, useEffect, useState } from 'react';
-import { Crown, Download, Loader2, Lock, Medal, Megaphone, Trophy } from 'lucide-react';
+import { Crown, Download, Loader2, Lock, Medal, Megaphone, Star, Trophy } from 'lucide-react';
 
 import { downloadResults, getResults, inPeriod } from './api';
-import type { ResultData, ResultRow, Winner } from './api';
+import type { ResultData, ResultRow, Star as StarRow, Winner } from './api';
 import { artFor, Avatar, Badge, Counter, Modal, Skeleton, Tile, ValueIcon } from './ui';
 
 export function ResultsScreen({ month: thisMonth }: { month: string }) {
@@ -87,6 +87,7 @@ export function ResultsScreen({ month: thisMonth }: { month: string }) {
         <>
           {/* Everybody sees this, and for most people it is the whole page. */}
           <Champion rows={data.rows} monthLabel={data.monthLabel} />
+          <StarsBoard stars={data.stars} />
           <WinnersBoard winners={data.winners} />
 
           {/* Only the grant. Running the activity is a different job from
@@ -193,6 +194,9 @@ export function ResultsScreen({ month: thisMonth }: { month: string }) {
                         <p className="mt-0.5 text-[11.5px] font-semibold text-amber-800">
                           {b.values.map(k2 => label[k2] ?? k2).join(' · ')}
                         </p>
+                        {b.reason && (
+                          <p className="mt-1 text-[11.5px] text-slate-600 leading-relaxed italic">“{b.reason}”</p>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -274,6 +278,69 @@ function Champion({ rows, monthLabel }: { rows: ResultRow[]; monthLabel: string 
 
 /* The headline of the activity: who carried each value. A tie shows
    everybody tied rather than picking one. */
+/* Sales, Head Office and Plant — the three the launch plan announces
+   beside the value winners. Which group somebody is in comes from their
+   employee code on the server; nothing here works it out, because the code
+   prefixes are a company fact and not a display rule.
+
+   One hue, not three: these are three answers to the same question and
+   colouring them differently would imply a ranking between the offices. */
+function StarsBoard({ stars }: { stars: StarRow[] }) {
+  if (!stars?.length) return null;
+  return (
+    <div>
+      <div className="text-center">
+        <p className="text-[18px] font-black text-slate-900">Sales, Head Office and Plant Stars</p>
+        <p className="text-[12.5px] text-slate-500">
+          The colleague thanked most often in each. Where two people tie, both are shown.
+        </p>
+      </div>
+      <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4 stagger">
+        {stars.map(g => (
+          <div key={g.group.key}
+            className="relative overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200 p-5 text-center hover-lift">
+            <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-400 to-orange-500" />
+            <span aria-hidden
+              className="absolute -right-10 -top-10 w-32 h-32 rounded-full bg-gradient-to-br
+                         from-amber-400 to-orange-500 opacity-[0.10]" />
+            <div className="relative flex flex-col items-center gap-1.5">
+              <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white
+                               flex items-center justify-center shadow-md">
+                <Star className="w-5 h-5" />
+              </span>
+              <p className="text-[14.5px] font-black text-slate-900 leading-tight">{g.group.name}</p>
+              {g.tied && (
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[9.5px] font-black uppercase tracking-wide text-slate-500">
+                  tie
+                </span>
+              )}
+              {g.people.length ? (
+                <div className="mt-1.5 w-full space-y-2">
+                  {g.people.map(w => (
+                    <div key={w.person.id} className="flex flex-col items-center gap-1">
+                      <Avatar name={w.person.name} seed={w.person.employeeCode} size="lg" ring />
+                      <p className="text-[13.5px] font-black text-slate-900 leading-tight">{w.person.name}</p>
+                      <p className="text-[11px] text-slate-500">{w.person.department || '—'}</p>
+                      <p className="text-[11.5px] font-black text-amber-700 tabular-nums">
+                        {w.count} {w.count === 1 ? 'nomination' : 'nominations'}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-2 text-[12px] text-slate-400">Nobody nominated here yet</p>
+              )}
+              <p className="mt-1 text-[11px] text-slate-400 tabular-nums">
+                {g.nominated} {g.nominated === 1 ? 'person' : 'people'} nominated in this group
+              </p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function WinnersBoard({ winners }: { winners: Winner[] }) {
   if (!winners?.length) return null;
   return (

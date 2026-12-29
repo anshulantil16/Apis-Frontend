@@ -863,6 +863,30 @@ begin another. The row carrying `currentRound` is marked **Live now**.
 The Name field is the one that matters and the dialog says so: it is what
 every employee sees, and empty means the page names no period at all.
 
+### The plan's four, and where each lives
+
+Up to **ten** colleagues (`form.max`, mirrored not hard-coded), a **reason**
+box on every card, a **resolution** panel below the deck, and the **Sales /
+Head Office / Plant Stars** board on Results beside the value winners.
+
+- The reason and the resolution are **both optional** and both say so. A
+  locked card shows a reason only if there is one, rather than an empty box.
+- **Both appear in the confirm dialog** before the one-way door. Sending is
+  once, so a typo in a sentence about a colleague is as unfixable as a wrong
+  name, and the dialog that lists the names lists the words too.
+- The resolution panel sits **apart from the deck**, in its own colour: it
+  is about the person filling the form, not about a colleague. It says the
+  March gift is decided from these and does not pretend the tool tracks
+  whether anybody kept one.
+- `StarsBoard` draws its three cards in **one hue**, not three. They are
+  three answers to the same question and three colours would imply a
+  ranking between the offices. Which group somebody is in is decided on the
+  server from their employee code — nothing here works it out.
+
+**Reasons and resolutions never reach an employee reading an announced
+round**: they are absent from the payload, like `by`. `ResultRow.by` carries
+the reason, so it is gone with it; `data.resolutions` is empty.
+
 ### The shape of it
 
 Sidebar entry right under Sign-ins, shown to **everybody** (no `canOpen`);

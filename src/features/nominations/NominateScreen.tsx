@@ -16,11 +16,11 @@ import { forPeriod, getEveryone, saveForm } from './api';
 import type { Form, Person, Value } from './api';
 import { artFor, Avatar, Confetti, Modal, Ring, ValueIcon } from './ui';
 
-interface Row { uid: number; person: Person; values: string[] }
+interface Row { uid: number; person: Person; values: string[]; reason: string }
 
 let nextUid = 1;
 const rowsFrom = (f: Form): Row[] =>
-  f.nominations.map(n => ({ uid: nextUid++, person: n.person, values: n.values }));
+  f.nominations.map(n => ({ uid: nextUid++, person: n.person, values: n.values, reason: n.reason }));
 
 const when = (s: string | null) =>
   (s ? new Date(s).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
@@ -32,10 +32,15 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
   const [picking, setPicking] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [done, setDone] = useState<Row[] | null>(null);
+  /* Their own promise for the year ahead. Optional, like each reason. */
+  const [resolution, setResolution] = useState(form.resolution);
 
   const change = (uid: number, values: string[]) => {
     setRows(rs => rs.map(r => (r.uid === uid ? { ...r, values } : r)));
     setError('');
+  };
+  const say = (uid: number, reason: string) => {
+    setRows(rs => rs.map(r => (r.uid === uid ? { ...r, reason } : r)));
   };
   const toggle = (row: Row, key: string) => {
     const on = row.values.includes(key);
@@ -43,7 +48,7 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
     change(row.uid, on ? row.values.filter(k => k !== key) : [...row.values, key]);
   };
   const add = (p: Person) => {
-    setRows(rs => (rs.length >= form.max ? rs : [...rs, { uid: nextUid++, person: p, values: [] }]));
+    setRows(rs => (rs.length >= form.max ? rs : [...rs, { uid: nextUid++, person: p, values: [], reason: '' }]));
     setError('');
   };
   const remove = (uid: number) => {
@@ -70,7 +75,9 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
     setConfirming(false);
     try {
       const chosen = rows;
-      const next = await saveForm(chosen.map(r => ({ id: r.person.id, values: r.values })));
+      const next = await saveForm(
+        chosen.map(r => ({ id: r.person.id, values: r.values, reason: r.reason.trim() })),
+        resolution.trim());
       onSaved(next);
       setRows(rowsFrom(next));
       setDone(chosen);
@@ -134,7 +141,9 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
       <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4 stagger">
         {rows.map(r => (
           <Card key={r.uid} row={r} values={form.values} maxValues={form.maxValues} locked={readOnly}
-            onToggle={k => toggle(r, k)} onRemove={() => remove(r.uid)} />
+            maxReason={form.maxReason}
+            onToggle={k => toggle(r, k)} onRemove={() => remove(r.uid)}
+            onReason={t => say(r.uid, t)} />
         ))}
         {rows.length < form.max && !readOnly && (
           <button type="button" onClick={() => setPicking(true)}
@@ -153,10 +162,43 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
         )}
       </div>
 
+      {/* "Take one resolution for 2027." Their own promise, not a nomination
+          about anybody, which is why it sits apart from the deck and is
+          stored in its own table. The gift at the March town hall is decided
+          from these, by people — nothing here records whether one was kept,
+          and the panel does not pretend otherwise. */}
+      {(!readOnly || resolution) && (
+        <div className="rounded-2xl bg-gradient-to-br from-teal-50 to-emerald-50/60 ring-1 ring-teal-200 px-5 py-4">
+          <div className="flex items-center justify-between gap-3">
+            <label htmlFor="my-resolution" className="text-[14px] font-black text-teal-900">
+              Your one resolution for the year ahead
+              {!readOnly && <span className="ml-1.5 text-[12px] font-bold text-teal-700/70">(optional)</span>}
+            </label>
+            {!readOnly && resolution.length > form.maxResolution - 80 && (
+              <span className="text-[11px] font-black tabular-nums text-teal-700/70">
+                {resolution.length}/{form.maxResolution}
+              </span>
+            )}
+          </div>
+          <p className="mt-0.5 text-[12.5px] text-teal-800/80 leading-relaxed">
+            Personal or professional — it is yours. It is sent once, with your nominations.
+          </p>
+          {readOnly ? (
+            <p className="mt-2.5 text-[13.5px] font-semibold text-teal-900 leading-relaxed italic">“{resolution}”</p>
+          ) : (
+            <textarea id="my-resolution" value={resolution} rows={2} maxLength={form.maxResolution}
+              onChange={e => setResolution(e.target.value)}
+              placeholder="e.g. Close every customer complaint the same week it arrives."
+              className="mt-2.5 w-full resize-none rounded-xl bg-white ring-1 ring-teal-300 focus:ring-2 focus:ring-teal-500
+                         px-3.5 py-2.5 text-[13px] leading-relaxed outline-none placeholder:text-slate-400" />
+          )}
+        </div>
+      )}
+
       {error && <p className="rounded-xl bg-rose-50 ring-1 ring-rose-200 px-4 py-3 text-sm font-semibold text-rose-700">{error}</p>}
 
-      {/* The save bar follows you down the deck - with six cards the button
-          was below the fold exactly when somebody had finished filling it in. */}
+      {/* The save bar follows you down the deck - with a deck this long the
+          button was below the fold exactly when somebody had finished. */}
       <div className="sticky bottom-3 z-20 rounded-2xl bg-white/95 backdrop-blur ring-1 ring-slate-200 shadow-lg
                       px-5 py-3.5 flex flex-wrap items-center gap-3">
         <div className="flex-1 min-w-[14rem] text-[12.5px]">
@@ -197,32 +239,47 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
         <div className="rounded-xl bg-amber-50 ring-1 ring-amber-200 px-4 py-3 flex items-start gap-3">
           <TriangleAlert className="w-5 h-5 text-amber-700 flex-shrink-0 mt-0.5" />
           <p className="text-[13px] text-amber-900 leading-relaxed">
-            <span className="font-black">You can only send once.</span> Check the names and the
-            values below — they cannot be changed afterwards.
+            <span className="font-black">You can only send once.</span> Check the names, the
+            values and what you wrote below — none of it can be changed afterwards.
           </p>
         </div>
         <div className="mt-4 space-y-2">
           {rows.map(r => (
-            <div key={r.uid} className="rounded-xl ring-1 ring-slate-200 px-3.5 py-3 flex items-center gap-3">
-              <Avatar name={r.person.name} seed={r.person.employeeCode} size="md" ring />
-              <div className="min-w-0 flex-1">
-                <p className="text-[13.5px] font-black text-slate-900 truncate">{r.person.name}</p>
-                <p className="text-[11.5px] text-slate-500 truncate">
-                  {[r.person.employeeCode, r.person.department].filter(Boolean).join(' · ')}
+            <div key={r.uid} className="rounded-xl ring-1 ring-slate-200 px-3.5 py-3">
+              <div className="flex items-center gap-3">
+                <Avatar name={r.person.name} seed={r.person.employeeCode} size="md" ring />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13.5px] font-black text-slate-900 truncate">{r.person.name}</p>
+                  <p className="text-[11.5px] text-slate-500 truncate">
+                    {[r.person.employeeCode, r.person.department].filter(Boolean).join(' · ')}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-1 justify-end max-w-[55%]">
+                  {r.values.map(k => {
+                    const v = form.values.find(x => x.key === k);
+                    return v ? (
+                      <span key={k} className={`rounded-lg px-2 py-1 text-[11px] font-black text-white
+                                                bg-gradient-to-r ${artFor(k).grad}`}>{v.name}</span>
+                    ) : null;
+                  })}
+                </div>
+              </div>
+              {r.reason.trim() && (
+                <p className="mt-2 pl-[3.25rem] text-[12px] text-slate-600 leading-relaxed italic">
+                  “{r.reason.trim()}”
                 </p>
-              </div>
-              <div className="flex flex-wrap gap-1 justify-end max-w-[55%]">
-                {r.values.map(k => {
-                  const v = form.values.find(x => x.key === k);
-                  return v ? (
-                    <span key={k} className={`rounded-lg px-2 py-1 text-[11px] font-black text-white
-                                              bg-gradient-to-r ${artFor(k).grad}`}>{v.name}</span>
-                  ) : null;
-                })}
-              </div>
+              )}
             </div>
           ))}
         </div>
+        {resolution.trim() && (
+          <div className="mt-4 rounded-xl bg-teal-50 ring-1 ring-teal-200 px-4 py-3">
+            <p className="text-[11px] font-black uppercase tracking-wide text-teal-700">Your resolution</p>
+            <p className="mt-1 text-[13px] font-semibold text-teal-900 leading-relaxed italic">
+              “{resolution.trim()}”
+            </p>
+          </div>
+        )}
       </Modal>
 
       <PickerModal open={picking} onClose={() => setPicking(false)} exclude={taken}
@@ -333,9 +390,9 @@ function ValueGallery({ values }: { values: Value[] }) {
 
 /* ── One nominated colleague ───────────────────────────────────────────── */
 
-function Card({ row, values, maxValues, locked, onToggle, onRemove }: {
-  row: Row; values: Value[]; maxValues: number; locked?: boolean;
-  onToggle: (key: string) => void; onRemove: () => void;
+function Card({ row, values, maxValues, locked, maxReason, onToggle, onRemove, onReason }: {
+  row: Row; values: Value[]; maxValues: number; locked?: boolean; maxReason: number;
+  onToggle: (key: string) => void; onRemove: () => void; onReason: (t: string) => void;
 }) {
   const full = row.values.length >= maxValues;
   const p = row.person;
@@ -384,6 +441,35 @@ function Card({ row, values, maxValues, locked, onToggle, onRemove }: {
         </div>
         {!row.values.length && !locked && (
           <p className="mt-2 text-[11.5px] font-semibold text-amber-700">Pick at least one value.</p>
+        )}
+
+        {/* "Add one line on what they did." Optional — a nomination with no
+            reason is still a nomination — but it is the thing worth reading
+            out at the review, so it is asked for on every card. Read-only
+            cards show it only if there is one, rather than an empty box. */}
+        {(!locked || row.reason) && (
+          <div className="mt-3 pt-3 border-t border-slate-100">
+            <div className="flex items-center justify-between">
+              <label htmlFor={`why-${row.uid}`}
+                className="text-[11px] font-black uppercase tracking-wide text-slate-500">
+                What they did <span className="font-bold normal-case tracking-normal text-slate-400">(optional)</span>
+              </label>
+              {!locked && row.reason.length > maxReason - 60 && (
+                <span className="text-[11px] font-black tabular-nums text-slate-400">
+                  {row.reason.length}/{maxReason}
+                </span>
+              )}
+            </div>
+            {locked ? (
+              <p className="mt-1.5 text-[12.5px] text-slate-700 leading-relaxed italic">“{row.reason}”</p>
+            ) : (
+              <textarea id={`why-${row.uid}`} value={row.reason} rows={2} maxLength={maxReason}
+                onChange={e => onReason(e.target.value)}
+                placeholder={`One line — what did ${p.name.split(' ')[0]} actually do?`}
+                className="mt-1.5 w-full resize-none rounded-xl ring-1 ring-slate-300 focus:ring-2 focus:ring-amber-400
+                           px-3 py-2 text-[12.5px] leading-relaxed outline-none placeholder:text-slate-400" />
+            )}
+          </div>
         )}
       </div>
     </div>
