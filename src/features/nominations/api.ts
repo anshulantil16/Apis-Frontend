@@ -34,13 +34,31 @@ export interface CycleBlock {
   isOpen: boolean; whyShut: string; announced: boolean;
   announcedAt: string | null; announcedBy: string;
 }
+/* Where somebody stands in the SECOND step.
+
+   Five facts, not one string, because the two steps are two activities:
+   `eligible` is "step 1 is sent, so step 2 is open to you", `answered` is
+   "stop asking the yes/no question", `joined` is what they said, and
+   `locked` is a submitted promise -- never the bare existence of a row,
+   since a decline is an answer somebody may change their mind about. */
+export interface ResolutionState {
+  eligible: boolean; answered: boolean; joined: boolean;
+  text: string; locked: boolean; max: number; answeredAt: string | null;
+}
+export interface ResolutionForm {
+  month: string; monthLabel: string; cycle: CycleBlock; resolution: ResolutionState;
+}
+
 export interface Form {
   month: string; monthLabel: string; values: Value[];
   min: number; max: number; maxValues: number;
   maxReason: number; maxResolution: number;
   nominations: { person: Person; values: string[]; reason: string }[];
-  /** This person's own promise for the year ahead. '' if they took none. */
-  resolution: string;
+  /** The SECOND step's state, carried here so the page can offer it the
+      moment step 1 locks. `locked` below is step one's lock; these are two
+      different facts and the normal state right after sending is step 1
+      locked with step 2 unanswered. */
+  resolution: ResolutionState;
   savedAt: string | null; me: Person;
   /* True once this employee has sent their set. Sending is once a month, so
      the form goes read-only and the server refuses a second PUT. */
@@ -74,6 +92,23 @@ export interface Star {
 export interface ResolutionRow {
   name: string; employeeCode: string; department: string; text: string;
 }
+/* The second step's winner. **Recorded, never computed** -- no figure here
+   can rank one colleague's personal promise above another's, so a super
+   admin writes down what the town hall decided and the row keeps who wrote
+   it. `text` is the winner's own resolution, snapshotted on the server. */
+export interface ResolutionAwardRow {
+  name: string; employeeCode: string; department: string;
+  text: string; note: string; decidedAt: string | null; decidedBy: string;
+}
+export interface ResolutionStepData {
+  counts: { answered: number; took: number; declined: number };
+  /* Everybody's promise: grant-only, so empty on the announced public view.
+     The awards are NOT -- being named a winner is the announcement. */
+  people: ResolutionRow[];
+  awards: ResolutionAwardRow[];
+  decided: boolean;
+}
+
 export interface ResultData {
   month: string; monthLabel: string; months: { key: string; label: string }[];
   values: Value[];
@@ -81,8 +116,12 @@ export interface ResultData {
   valueTotals: Record<string, number>;
   winners: Winner[];
   stars: Star[];
-  /* Personal promises, so they ride with `by`: empty on the public view. */
+  /* Personal promises, so they ride with `by`: empty on the public view.
+     Kept for the Excel's sake and read by nothing on screen now -- the
+     second step's own block below is what the screens render. */
   resolutions: ResolutionRow[];
+  /* The second step, answered beside the first and never mixed into it. */
+  resolutionStep: ResolutionStepData;
   /* False on the public, announced view: the counts are the announcement and
      who nominated whom is not, so `by` is absent from every row — dropped on
      the server, not hidden here. */
@@ -96,13 +135,20 @@ export interface CycleRow extends CycleBlock {
 export interface PartDept { department: string; people: number; nominated: number; share: number }
 export interface Pick { person: Person; values: string[]; reason: string }
 export interface PartPerson extends Person {
-  submitted: boolean; sentAt: string | null; picks: Pick[]; resolution: string;
+  submitted: boolean; sentAt: string | null; picks: Pick[];
+  /* Three states in the second step, not two: `resolutionAnswered` false
+     means never asked, true with `resolutionJoined` false means asked and
+     declined, and a non-empty `resolution` means they took one. */
+  resolution: string; resolutionAnswered: boolean; resolutionJoined: boolean;
 }
 export interface PartData {
   month: string; monthLabel: string; months: { key: string; label: string }[];
   counts: {
     eligible: number; nominated: number; yetToNominate: number;
-    noEmail: number; resolutions: number; share: number;
+    noEmail: number; share: number;
+    /* Step 2, counted apart from step 1: `resolutions` is "took one",
+       `resolutionAnswered` is "said yes or no". */
+    resolutions: number; resolutionAnswered: number; resolutionDeclined: number;
   };
   departments: PartDept[];
   /* Everybody who can take part, submitted or not, each carrying what they
@@ -127,15 +173,28 @@ async function body<T>(res: Response, fallback: string): Promise<T> {
 export const getForm = () =>
   apiFetch(`${API}/me/`).then(r => body<Form>(r, 'Could not load the nominations'));
 
-export const saveForm = (
-  rows: { id: number; values: string[]; reason: string }[],
-  resolution: string,
-) =>
+/* Step 1 only. The resolution left this call when it became step 2 -- its
+   own endpoint, its own send, its own winner. */
+export const saveForm = (rows: { id: number; values: string[]; reason: string }[]) =>
   apiFetch(`${API}/me/`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ nominations: rows, resolution }),
+    body: JSON.stringify({ nominations: rows }),
   }).then(r => body<Form>(r, 'Could not save your nominations'));
+
+/* --- Step 2 -------------------------------------------------------------
+   `join: false` records that they were asked and said no, which is what
+   stops the page asking forever. `join: true` needs words with it; the
+   server refuses a blank one before storing anything, so the question is
+   still open when the page comes back. */
+export const getResolution = () =>
+  apiFetch(`${API}/resolution/`).then(r => body<ResolutionForm>(r, 'Could not load the resolution step'));
+
+export const saveResolution = (join: boolean, text = '') =>
+  apiFetch(`${API}/resolution/`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(join ? { join: true, text } : { join: false }),
+  }).then(r => body<ResolutionState>(r, 'Could not save your resolution'));
 
 /* The whole directory in one call. The picker filters it in the browser:
    ~690 rows is a small payload and typing then costs nothing, where a
@@ -155,7 +214,7 @@ export async function downloadResults(month: string) {
   if (!r.ok) throw new Error(`Could not build the file (${r.status}).`);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(await r.blob());
-  a.download = `Nominations_${month}.xlsx`;
+  a.download = `UPLIFT-Stars_${month}.xlsx`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
@@ -168,6 +227,21 @@ export const saveCycle = (c: { month: string; title: string; opensOn: string | n
   apiFetch(`${API}/cycles/`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c),
   }).then(r => body<CycleRow>(r, 'Could not save the cycle'));
+
+/* Record (or take back) the second step's winner. Superadmin only, and
+   allowed on an announced round -- the town hall is in March, months after
+   the counts went out. */
+export const awardResolution = (month: string, personId: number, note = '') =>
+  apiFetch(`${API}/cycles/award/`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ month, personId, note }),
+  }).then(r => body<ResolutionStepData>(r, 'Could not record the award'));
+
+export const removeAward = (month: string, personId: number) =>
+  apiFetch(`${API}/cycles/award/`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ month, personId, remove: true }),
+  }).then(r => body<ResolutionStepData>(r, 'Could not take back the award'));
 
 export const announceMonth = (month: string, announce: boolean) =>
   apiFetch(`${API}/cycles/announce/`, {

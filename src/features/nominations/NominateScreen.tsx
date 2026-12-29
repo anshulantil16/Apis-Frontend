@@ -8,12 +8,12 @@
    are only mirrored here so the button can say what is missing. */
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Award, Check, CheckCircle2, Loader2, Lock, Search, Sparkles, TriangleAlert,
-  Trash2, UserPlus, Users, X,
+  ArrowRight, Award, Check, CheckCircle2, Loader2, Lock, Search, Sparkles, Target,
+  TriangleAlert, Trash2, UserPlus, Users, X,
 } from 'lucide-react';
 
 import { forPeriod, getEveryone, saveForm } from './api';
-import type { Form, Person, Value } from './api';
+import type { Form, Person, ResolutionState, Value } from './api';
 import { artFor, Avatar, Confetti, Modal, Ring, ValueIcon } from './ui';
 
 interface Row { uid: number; person: Person; values: string[]; reason: string }
@@ -25,17 +25,17 @@ const rowsFrom = (f: Form): Row[] =>
 const when = (s: string | null) =>
   (s ? new Date(s).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 
-export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: Form) => void }) {
+export function NominateScreen({ form, onSaved, onStepTwo }: {
+  form: Form; onSaved: (f: Form) => void;
+  /** Hand off to step 2 — a separate activity, not a field on this form. */
+  onStepTwo: () => void;
+}) {
   const [rows, setRows] = useState<Row[]>(() => rowsFrom(form));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [picking, setPicking] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [done, setDone] = useState<Row[] | null>(null);
-  /* Their own promise for the year ahead. **Required to send**, unlike each
-     colleague's reason -- there is one of these, it is about the person
-     filling the form, and the server refuses a send without it. */
-  const [resolution, setResolution] = useState(form.resolution);
 
   const change = (uid: number, values: string[]) => {
     setRows(rs => rs.map(r => (r.uid === uid ? { ...r, values } : r)));
@@ -70,9 +70,6 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
     : shut ? (form.cycle.whyShut || 'Nominations are closed just now.')
     : rows.length < form.min ? `Nominate at least ${form.min} colleagues — ${rows.length} so far.`
     : blank.length ? `Tick at least one value for ${blank[0].person.name}.`
-    // Last in the chain on purpose: it is the one thing not about a
-    // colleague, so it is what is left once the deck is right.
-    : !resolution.trim() ? 'Write your one resolution for the year before you send.'
     : '';
 
   const save = async () => {
@@ -81,8 +78,7 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
     try {
       const chosen = rows;
       const next = await saveForm(
-        chosen.map(r => ({ id: r.person.id, values: r.values, reason: r.reason.trim() })),
-        resolution.trim());
+        chosen.map(r => ({ id: r.person.id, values: r.values, reason: r.reason.trim() })));
       onSaved(next);
       setRows(rowsFrom(next));
       setDone(chosen);
@@ -167,42 +163,15 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
         )}
       </div>
 
-      {/* "Take one resolution for 2027." Their own promise, not a nomination
-          about anybody, which is why it sits apart from the deck and is
-          stored in its own table. The gift at the March town hall is decided
-          from these, by people — nothing here records whether one was kept,
-          and the panel does not pretend otherwise. */}
-      {/* Always on screen while the form is editable -- it is required, so
-          hiding it would hide the reason the button is refusing. */}
-      {(!readOnly || resolution) && (
-        <div className="rounded-2xl bg-gradient-to-br from-teal-50 to-emerald-50/60 ring-1 ring-teal-200 px-5 py-4">
-          <div className="flex items-center justify-between gap-3">
-            <label htmlFor="my-resolution" className="text-[14px] font-black text-teal-900">
-              Your one resolution for the year ahead
-              {!readOnly && <span className="ml-1.5 text-[12px] font-bold text-rose-600">(required)</span>}
-            </label>
-            {!readOnly && resolution.length > form.maxResolution - 80 && (
-              <span className="text-[11px] font-black tabular-nums text-teal-700/70">
-                {resolution.length}/{form.maxResolution}
-              </span>
-            )}
-          </div>
-          <p className="mt-0.5 text-[12.5px] text-teal-800/80 leading-relaxed">
-            Personal or professional — it is yours. Everyone taking part writes one, and it is
-            sent once, with your nominations.
-          </p>
-          {readOnly ? (
-            <p className="mt-2.5 text-[13.5px] font-semibold text-teal-900 leading-relaxed italic">“{resolution}”</p>
-          ) : (
-            <textarea id="my-resolution" value={resolution} rows={2} maxLength={form.maxResolution}
-              onChange={e => setResolution(e.target.value)}
-              placeholder="e.g. Close every customer complaint the same week it arrives."
-              className={`mt-2.5 w-full resize-none rounded-xl bg-white ring-1 focus:ring-2 px-3.5 py-2.5
-                          text-[13px] leading-relaxed outline-none placeholder:text-slate-400
-                          ${resolution.trim() ? 'ring-teal-300 focus:ring-teal-500'
-                                              : 'ring-rose-300 focus:ring-rose-400'}`} />
-          )}
-        </div>
+      {/* ── Step 2, as a door and not a field ───────────────────────────
+          The resolution used to be a box at the foot of this form, which
+          read as the last question on somebody else's page and hid the fact
+          that it is a separate activity with a separate winner. It is its
+          own screen now; this is the hand-off, and it appears only once the
+          nominations are actually in — the server refuses step 2 before
+          that, so offering it earlier would be offering a refusal. */}
+      {sent && (
+        <StepTwoDoor state={form.resolution} onGo={onStepTwo} monthLabel={form.monthLabel} />
       )}
 
       {error && <p className="rounded-xl bg-rose-50 ring-1 ring-rose-200 px-4 py-3 text-sm font-semibold text-rose-700">{error}</p>}
@@ -282,16 +251,8 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
             </div>
           ))}
         </div>
-        {/* Required, so this always renders -- the one-way door lists every
-            word going with it, the resolution included. */}
-        {resolution.trim() && (
-          <div className="mt-4 rounded-xl bg-teal-50 ring-1 ring-teal-200 px-4 py-3">
-            <p className="text-[11px] font-black uppercase tracking-wide text-teal-700">Your resolution</p>
-            <p className="mt-1 text-[13px] font-semibold text-teal-900 leading-relaxed italic">
-              “{resolution.trim()}”
-            </p>
-          </div>
-        )}
+        {/* No resolution here: step 2 has its own confirmation, because it
+            is its own send. */}
       </Modal>
 
       <PickerModal open={picking} onClose={() => setPicking(false)} exclude={taken}
@@ -300,10 +261,18 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
       <Modal open={!!done} onClose={() => setDone(null)} title="Thank you"
         subtitle={`Your nominations${forPeriod(form.monthLabel)} are in.`}
         footer={
-          <button type="button" onClick={() => setDone(null)}
-            className="w-full rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-4 py-2.5 text-[13px] font-black text-white">
-            Done
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => { setDone(null); onStepTwo(); }}
+              className="flex-1 min-w-[10rem] inline-flex items-center justify-center gap-1.5 rounded-xl
+                         bg-gradient-to-r from-teal-500 to-emerald-500 px-4 py-2.5 text-[13px] font-black text-white
+                         shadow-lg shadow-emerald-500/25">
+              <Target className="w-4 h-4" />Go to step two
+            </button>
+            <button type="button" onClick={() => setDone(null)}
+              className="rounded-xl bg-white ring-1 ring-slate-300 px-4 py-2.5 text-[13px] font-black text-slate-700">
+              Not now
+            </button>
+          </div>
         }>
         <div className="text-center">
           <span className="inline-flex w-16 h-16 rounded-full bg-gradient-to-br from-amber-400 to-orange-500
@@ -316,6 +285,14 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
           <p className="mt-1 text-[12.5px] text-slate-500">
             That is your one send{forPeriod(form.monthLabel)}. The results are published once
             they are announced.
+          </p>
+          {/* Step 2 opens the moment step 1 locks, so the thank-you is where
+              somebody is told it exists -- otherwise the only sign is a rung
+              in the hero they have already scrolled past. */}
+          <p className="mt-3 rounded-xl bg-teal-50 ring-1 ring-teal-200 px-4 py-3 text-[12.5px] text-teal-900 leading-relaxed">
+            <span className="font-black">Step two is open now.</span> Would you like to take a
+            resolution of your own for the year? It is a separate award, decided at the March town
+            hall, and it is your choice.
           </p>
         </div>
         <div className="mt-4 space-y-2 stagger">
@@ -333,6 +310,52 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
         </div>
       </Modal>
     </div>
+  );
+}
+
+/* ── The door to step 2 ────────────────────────────────────────────────── *
+ * Shown once the nominations are sent, and it reads as a doorway rather
+ * than a form: the resolution is a separate activity with its own winner,
+ * and the whole reason it was moved off this page is that a box at the foot
+ * of a long form reads as the last field of somebody else's question.
+ *
+ * It says which of the three things has happened — not asked yet, said no,
+ * or sent — because "you have a second step" is only useful once, and after
+ * that what somebody wants is to see what they did.
+ */
+function StepTwoDoor({ state, onGo, monthLabel }: {
+  state: ResolutionState; onGo: () => void; monthLabel: string;
+}) {
+  const sent = state.locked;
+  const declined = state.answered && !state.joined;
+  return (
+    <button type="button" onClick={onGo}
+      className="group relative w-full overflow-hidden rounded-2xl text-left ring-1 ring-teal-200
+                 bg-gradient-to-br from-teal-50 via-emerald-50/70 to-cyan-50 px-5 py-4
+                 hover:ring-teal-400 hover:shadow-lg hover:shadow-emerald-500/10 transition-all animate-rise">
+      <span aria-hidden className="absolute -right-10 -top-14 w-44 h-44 rounded-full bg-teal-200/40 blur-2xl animate-aurora" />
+      <span className="relative flex items-center gap-4">
+        <span className={`w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0 text-white shadow-md
+                          ${sent ? 'bg-gradient-to-br from-teal-500 to-emerald-600 shadow-emerald-500/25'
+                            : 'bg-gradient-to-br from-teal-400 to-emerald-500 shadow-emerald-500/30 animate-glow'}`}>
+          {sent ? <Check className="w-6 h-6" /> : <Target className="w-6 h-6" />}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[11px] font-black uppercase tracking-[0.16em] text-teal-700/80">Step two</span>
+          <span className="block text-[15px] font-black text-teal-900 leading-tight">
+            {sent ? `Your resolution${forPeriod(monthLabel)} is in`
+              : declined ? 'You are not taking a resolution this year'
+                : 'Take a resolution of your own'}
+          </span>
+          <span className="block mt-0.5 text-[12.5px] text-teal-800/80 leading-relaxed">
+            {sent ? `“${state.text}”`
+              : declined ? 'Recorded — and you can still change your mind while the round is open.'
+                : 'A separate award, decided at the March town hall. Entirely your choice.'}
+          </span>
+        </span>
+        <ArrowRight className="w-5 h-5 text-teal-600 flex-shrink-0 group-hover:translate-x-1 transition-transform" />
+      </span>
+    </button>
   );
 }
 
