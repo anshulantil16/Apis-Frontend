@@ -892,3 +892,38 @@ The participation screen's amber panel is the product, not small print: the
 outside the share and outside the "yet to nominate" list. Chasing them would
 name people nobody can reach. Keep that panel — the fix is an address in HRMS,
 and the panel is how anyone learns that.
+
+### Four tabs, and the server answers for each separately
+
+`TABS` in `NominationsPage.tsx` carries a `shown(form)` predicate per tab and
+**never infers one answer from another**:
+
+- **My nominations** — everybody.
+- **Results** — `canSeeResults` (the grant) **or** `resultsPublic` (the month
+  has been announced to everyone). Those are two different reasons and the
+  payload differs: an announced month arrives with no `by` on any row, so
+  `ResultRow.by` is optional and the drawer says so rather than rendering an
+  empty list.
+- **Taking part** — `canSeeResults` only.
+- **Setup** — `canManage`, which is the superadmin.
+
+All four are redrawn from `/me/` and none is a security boundary — the server
+checks again on every call.
+
+### The window, on the form
+
+`form.cycle` carries `isOpen`, `closesOn` and `whyShut`. When the month is
+shut the form renders read-only — no picker, no chips, no remove button — and
+says the nominations already sent still count. `whyShut` is the server's own
+sentence; the page does not compose its own, because the two would drift and
+the server is the one that refuses.
+
+**The closing date is shown while the month is open, not only after it
+shuts.** A deadline nobody saw until it passed is not a deadline.
+
+### Announcing is the consequential button in Setup
+
+It asks first, and the dialog says exactly what becomes visible — the winner
+of each value and the counts — and what does not: **who nominated whom stays
+private**. That sentence is the product. It can be taken back, and the screen
+says so, because the usual reason to announce is a mistake about the month.

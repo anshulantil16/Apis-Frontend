@@ -9,27 +9,52 @@ import { apiBase } from '../../apiBase';
 
 const API = `${apiBase()}/api/nominations`;
 
-export interface Value { key: string; letter: string; name: string; meaning: string }
+export interface Value { key: string; letter: string; name: string; meaning: string; in_uplift: boolean }
 export interface Person {
   id: number; name: string; employeeCode: string; department: string;
   designation: string; location?: string;
+}
+export interface CycleBlock {
+  exists: boolean; title: string; opensOn: string | null; closesOn: string | null;
+  isOpen: boolean; whyShut: string; announced: boolean;
+  announcedAt: string | null; announcedBy: string;
 }
 export interface Form {
   month: string; monthLabel: string; values: Value[];
   min: number; max: number; maxValues: number;
   nominations: { person: Person; values: string[] }[];
-  savedAt: string | null; canSeeResults: boolean; me: Person;
+  savedAt: string | null; me: Person;
+  /* Three different answers, all the server's: canSeeResults is the grant,
+     resultsPublic is true once the month has been announced to everybody,
+     canManage is the superadmin who opens and closes the window. */
+  canSeeResults: boolean; resultsPublic: boolean; canManage: boolean;
+  cycle: CycleBlock;
 }
 export interface Dept { name: string; count: number }
 export interface ResultRow {
   person: Person; count: number; values: Record<string, number>;
-  by: { name: string; employeeCode: string; department: string; values: string[] }[];
+  /* Absent entirely on the announced public view — see ResultData.withBy. */
+  by?: { name: string; employeeCode: string; department: string; values: string[] }[];
+}
+export interface Winner {
+  value: Value; top: number; tied: boolean;
+  people: { person: Person; count: number }[];
 }
 export interface ResultData {
   month: string; monthLabel: string; months: { key: string; label: string }[];
   values: Value[];
   counts: { nominators: number; nominees: number; nominations: number };
-  valueTotals: Record<string, number>; rows: ResultRow[];
+  valueTotals: Record<string, number>;
+  winners: Winner[];
+  /* False on the public, announced view: the counts are the announcement and
+     who nominated whom is not, so `by` is absent from every row — dropped on
+     the server, not hidden here. */
+  withBy: boolean;
+  cycle: CycleBlock;
+  rows: ResultRow[];
+}
+export interface CycleRow extends CycleBlock {
+  month: string; monthLabel: string; nominations: number;
 }
 export interface PartDept { department: string; people: number; nominated: number; share: number }
 export interface PartData {
@@ -86,3 +111,18 @@ export async function downloadResults(month: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
+
+export const getCycles = () =>
+  apiFetch(`${API}/cycles/`).then(r =>
+    body<{ cycles: CycleRow[]; thisMonth: string }>(r, 'Could not load the cycles'));
+
+export const saveCycle = (c: { month: string; title: string; opensOn: string | null; closesOn: string | null }) =>
+  apiFetch(`${API}/cycles/`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c),
+  }).then(r => body<CycleRow>(r, 'Could not save the cycle'));
+
+export const announceMonth = (month: string, announce: boolean) =>
+  apiFetch(`${API}/cycles/announce/`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ month, announce }),
+  }).then(r => body<CycleRow>(r, 'Could not change the announcement'));

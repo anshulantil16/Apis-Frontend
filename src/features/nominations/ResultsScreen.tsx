@@ -5,11 +5,11 @@
    it. Three on the podium and the rest in rank order: a leaderboard with
    twenty equal rows answers "who stands out" with "read all of it". */
 import { useCallback, useEffect, useState } from 'react';
-import { Crown, Download, Loader2, Medal, Trophy } from 'lucide-react';
+import { Crown, Download, Loader2, Lock, Medal, Megaphone, Trophy } from 'lucide-react';
 
 import { downloadResults, getResults } from './api';
-import type { ResultData, ResultRow } from './api';
-import { Avatar, Badge, Counter, Modal, Skeleton, Tile } from './ui';
+import type { ResultData, ResultRow, Winner } from './api';
+import { artFor, Avatar, Badge, Counter, Modal, Skeleton, Tile, ValueIcon } from './ui';
 
 export function ResultsScreen({ month: thisMonth }: { month: string }) {
   const [month, setMonth] = useState(thisMonth);
@@ -51,11 +51,22 @@ export function ResultsScreen({ month: thisMonth }: { month: string }) {
           </select>
         </label>
         {loading && <Loader2 className="w-4 h-4 animate-spin text-amber-500" />}
-        <button type="button" onClick={() => void download()} disabled={saving || !data || !data.rows.length}
+        {data?.cycle.announced && (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 ring-1 ring-amber-200
+                           px-3 py-1 text-[11.5px] font-black text-amber-800">
+            <Megaphone className="w-3.5 h-3.5" />Announced{data.cycle.announcedBy ? ` by ${data.cycle.announcedBy}` : ''}
+          </span>
+        )}
+        {data && !data.withBy && (
+          <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-slate-500">
+            <Lock className="w-3.5 h-3.5" />Who nominated whom stays private
+          </span>
+        )}
+        {data?.withBy && <button type="button" onClick={() => void download()} disabled={saving || !data || !data.rows.length}
           className="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-white ring-1 ring-amber-300 px-3.5 py-2
                      text-[12.5px] font-black text-amber-800 hover:bg-amber-50 disabled:opacity-50">
           {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}Download Excel
-        </button>
+        </button>}
       </div>
 
       {error && <p className="rounded-xl bg-rose-50 ring-1 ring-rose-200 px-4 py-3 text-sm font-semibold text-rose-700">{error}</p>}
@@ -76,6 +87,8 @@ export function ResultsScreen({ month: thisMonth }: { month: string }) {
             <Tile label="People nominated" value={data.counts.nominees} tone="amber" />
             <Tile label="Nominations in all" value={data.counts.nominations} tone="violet" />
           </div>
+
+          <WinnersBoard winners={data.winners} />
 
           <Podium rows={podium} onOpen={setOpen} />
 
@@ -145,6 +158,11 @@ export function ResultsScreen({ month: thisMonth }: { month: string }) {
                 </p>
               </div>
             </div>
+            {!open.by ? (
+              <p className="mt-4 rounded-xl bg-slate-50 ring-1 ring-slate-200 px-4 py-3 text-[12.5px] text-slate-500">
+                Who nominated this colleague is not part of the announcement.
+              </p>
+            ) : (<>
             <p className="mt-4 text-[11px] font-black uppercase tracking-wide text-slate-400">Nominated by</p>
             <div className="mt-2 grid grid-cols-1 lg:grid-cols-2 gap-2">
               {open.by.map((b, k) => (
@@ -162,9 +180,67 @@ export function ResultsScreen({ month: thisMonth }: { month: string }) {
                 </div>
               ))}
             </div>
+            </>)}
           </>
         )}
       </Modal>
+    </div>
+  );
+}
+
+/* ── The eight value winners ───────────────────────────────────────────── */
+
+/* The headline of the whole activity: who carried each value. A tie shows
+   everybody tied rather than picking one — the server does not break it and
+   neither does this. */
+function WinnersBoard({ winners }: { winners: Winner[] }) {
+  if (!winners?.length) return null;
+  return (
+    <div>
+      <p className="text-[15px] font-black text-slate-900">Winner of each value</p>
+      <p className="text-[12.5px] text-slate-500">
+        The colleague named most often for that value. Where two people tie, both are shown.
+      </p>
+      <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 stagger">
+        {winners.map(w => (
+          <div key={w.value.key}
+            className="relative overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200 p-4 hover-lift">
+            <span aria-hidden
+              className={`absolute -right-8 -top-8 w-28 h-28 rounded-full bg-gradient-to-br ${artFor(w.value.key).grad} opacity-[0.13]`} />
+            <div className="relative flex items-center gap-2.5">
+              <ValueIcon v={w.value} />
+              <div className="min-w-0">
+                <p className="text-[13.5px] font-black text-slate-900 leading-tight">{w.value.name}</p>
+                <p className={`text-[10.5px] font-black uppercase tracking-wider ${artFor(w.value.key).ink}`}>
+                  {w.value.letter}
+                </p>
+              </div>
+              {w.tied && (
+                <span className="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-slate-500">
+                  tie
+                </span>
+              )}
+            </div>
+            <div className="relative mt-3 space-y-2">
+              {!w.people.length ? (
+                <p className="text-[12.5px] text-slate-400">Nobody nominated for this value yet.</p>
+              ) : w.people.map(p => (
+                <div key={p.person.id} className="flex items-center gap-2.5">
+                  <Avatar name={p.person.name} seed={p.person.employeeCode} size="md" ring />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[13.5px] font-black text-slate-900 truncate">{p.person.name}</p>
+                    <p className="text-[11px] text-slate-500 truncate">{p.person.department || '—'}</p>
+                  </div>
+                  <span className={`flex-shrink-0 rounded-full px-2.5 py-1 text-[12px] font-black tabular-nums
+                                    bg-gradient-to-r ${artFor(w.value.key).grad} text-white`}>
+                    {p.count}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
