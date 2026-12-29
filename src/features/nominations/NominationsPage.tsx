@@ -174,17 +174,7 @@ export function NominationsPage() {
             comes above what they are choosing between. */}
         {form && (
           <div className="relative mt-5 rounded-2xl bg-white/50 ring-1 ring-amber-200/70 px-2 py-1.5 backdrop-blur-sm">
-            <div className="flex flex-wrap items-center gap-3">
-              <Stepper steps={steps} onGo={k => setTab(k as Tab)} />
-              {!entered && !form.locked && (
-                <button type="button" onClick={enter}
-                  className="relative ml-2 sm:ml-6 inline-flex items-center gap-2 rounded-2xl px-6 py-2.5
-                             bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-white text-[14px] font-black
-                             shadow-lg shadow-orange-500/30 hover:-translate-y-0.5 hover:shadow-xl transition-all animate-glow">
-                  <Sparkles className="w-4 h-4 animate-sparkle" /> Enter
-                </button>
-              )}
-            </div>
+            <Stepper steps={steps} onGo={k => setTab(k as Tab)} />
           </div>
         )}
 
@@ -209,7 +199,20 @@ export function NominationsPage() {
       {form && tab === 'mine' && !entered && !form.locked && (
         <div className="rounded-3xl border-2 border-dashed border-amber-300 bg-amber-50/40 px-6 py-12 text-center">
           <Award className="w-10 h-10 mx-auto text-amber-500 animate-float" />
-          <p className="mt-3 text-[16px] font-black text-amber-900">Press Enter to start nominating</p>
+          {/* The way in: green, floating, with a light flashing round it. */}
+          <div className="mt-5 flex justify-center animate-float">
+            <span className="relative inline-flex">
+              <span aria-hidden className="absolute inset-0 rounded-full bg-emerald-400/60 blur-md animate-ping" />
+              <button type="button" onClick={enter} autoFocus
+                className="relative inline-flex items-center gap-2.5 rounded-full px-10 py-4
+                           bg-gradient-to-r from-emerald-400 via-green-500 to-emerald-600 text-white text-[18px] font-black
+                           tracking-wide ring-4 ring-emerald-200 shadow-[0_12px_40px_-8px_rgba(16,185,129,0.75)]
+                           hover:scale-105 hover:shadow-[0_16px_48px_-6px_rgba(16,185,129,0.9)] transition-transform">
+                <Sparkles className="w-5 h-5 animate-sparkle" /> Enter
+                <Sparkles className="w-5 h-5 animate-sparkle [animation-delay:1.2s]" />
+              </button>
+            </span>
+          </div>
         </div>
       )}
       {form && tab === 'resolution' && (
