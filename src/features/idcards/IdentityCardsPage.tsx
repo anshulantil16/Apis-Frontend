@@ -13,7 +13,7 @@
    employee sees and downloads the same PNG. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Download, FileText, Hourglass, IdCard, Loader2, Pencil, Plus, RefreshCw, Search, Users, X,
+  Download, FileText, Hourglass, IdCard, Loader2, Pencil, Plus, RefreshCw, RotateCcw, Search, Users, X,
 } from 'lucide-react';
 
 import { apiFetch } from '../portal/session';
@@ -32,6 +32,7 @@ interface Row {
 interface Data {
   rows: Row[]; limited: boolean; firstDay: string | null; today: string;
   counts: { cards: number; incomplete: number };
+  canReset?: boolean;
 }
 
 /* A local yyyy-mm-dd - never toISOString, which is UTC and gives yesterday
@@ -61,6 +62,7 @@ export function IdentityCardsPage() {
   const [pdfDone, setPdfDone] = useState<[number, number] | null>(null);
   // HR's card editor: undefined = closed, null = pick somebody new, a number = that person.
   const [editing, setEditing] = useState<number | null | undefined>(undefined);
+  const [resetting, setResetting] = useState(false);
   const asked = useRef(0);
 
   useEffect(() => { const t = window.setTimeout(() => setQ(text.trim()), 350); return () => window.clearTimeout(t); }, [text]);
@@ -171,6 +173,13 @@ export function IdentityCardsPage() {
           className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-3.5 py-2 text-[12.5px] font-black text-white shadow-sm disabled:opacity-60">
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />Refresh
         </button>
+        {data?.canReset && (
+          <button type="button" onClick={() => setResetting(true)}
+            title="Delete every saved ID card so everybody starts again (super admin only)"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-white ring-1 ring-rose-300 px-3.5 py-2 text-[12.5px] font-black text-rose-700 shadow-sm hover:bg-rose-50">
+            <RotateCcw className="w-3.5 h-3.5" />Reset
+          </button>
+        )}
       </div>
 
       {/* Filters: one row. The dates are the day a card was last saved. */}
@@ -231,6 +240,73 @@ export function IdentityCardsPage() {
         <CardEditor api={API} personId={editing}
           onClose={changed => { setEditing(undefined); if (changed) void load(); }} />
       )}
+      {resetting && (
+        <ResetModal total={(c?.cards ?? 0) + (c?.incomplete ?? 0)} filtered={!!(from || to || q)}
+          onClose={done => { setResetting(false); if (done) void load(); }} />
+      )}
+    </div>
+  );
+}
+
+/* Super admin only (the server checks too): deletes EVERY saved card -
+   photo, blood group, numbers - complete or not, whatever the filters say.
+   Typing RESET is the confirmation. */
+function ResetModal({ total, filtered, onClose }: { total: number; filtered: boolean; onClose: (done: boolean) => void }) {
+  const [word, setWord] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [removed, setRemoved] = useState<{ cards: number; photos: number } | null>(null);
+  const go = async () => {
+    setBusy(true); setErr('');
+    try {
+      const r = await apiFetch(`${API}/reset/`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: word }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || `Could not reset (${r.status}).`);
+      setRemoved(d.removed);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Could not reset.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4" onClick={() => !busy && onClose(!!removed)}>
+      <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl ring-1 ring-slate-200 overflow-hidden" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center gap-2 px-5 py-3.5 border-b border-slate-100">
+          <RotateCcw className="w-4 h-4 text-rose-600" />
+          <h2 className="text-[15px] font-black text-slate-900">Reset identity cards</h2>
+          <button type="button" onClick={() => onClose(!!removed)} disabled={busy} className="ml-auto p-1 rounded-lg hover:bg-slate-100"><X className="w-4 h-4 text-slate-500" /></button>
+        </div>
+        {removed ? (
+          <div className="px-5 py-5 space-y-4">
+            <p className="text-[13.5px] text-slate-700">Done. <b>{removed.cards.toLocaleString('en-IN')}</b> cards and <b>{removed.photos.toLocaleString('en-IN')}</b> photos were deleted. Everybody now starts their card again from the profile menu.</p>
+            <button type="button" onClick={() => onClose(true)} className="w-full rounded-xl bg-slate-900 px-4 py-2 text-[13px] font-black text-white">Close</button>
+          </div>
+        ) : (
+          <div className="px-5 py-5 space-y-3">
+            <p className="text-[13.5px] text-slate-700">
+              This deletes <b>every saved ID card</b>{filtered ? ', not only the ones in this view' : <> - <b>{total.toLocaleString('en-IN')}</b> in all</>}:
+              photos, blood groups, emergency and mobile numbers, complete or not. Names, codes and joining dates stay (they come from HRMS).
+            </p>
+            <p className="rounded-xl bg-rose-50 ring-1 ring-rose-200 px-3 py-2 text-[12.5px] font-bold text-rose-700">This cannot be undone. Download the Excel or PDF first if you need a copy.</p>
+            <label className="block text-[12.5px] font-bold text-slate-600">Type <span className="font-black text-rose-700">RESET</span> to confirm
+              <input value={word} onChange={e => setWord(e.target.value)} autoFocus
+                className="mt-1 w-full rounded-lg ring-1 ring-slate-300 px-3 py-2 text-[13px] outline-none focus:ring-rose-400" />
+            </label>
+            {err && <p className="text-[12.5px] font-semibold text-rose-700">{err}</p>}
+            <div className="flex gap-2 pt-1">
+              <button type="button" onClick={() => onClose(false)} disabled={busy}
+                className="flex-1 rounded-xl ring-1 ring-slate-300 px-4 py-2 text-[13px] font-black text-slate-700 hover:bg-slate-50">Cancel</button>
+              <button type="button" onClick={() => void go()} disabled={busy || word.trim().toUpperCase() !== 'RESET'}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 px-4 py-2 text-[13px] font-black text-white disabled:opacity-40">
+                {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}Delete all cards
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
