@@ -17,13 +17,17 @@
    signature to be added once People & Culture provide it. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
-import { Camera, Download, IdCard, Loader2, Save, Trash2, X } from 'lucide-react';
+import { Camera, Check, Download, IdCard, Loader2, Pencil, Save, Trash2, X } from 'lucide-react';
 
 import { apiFetch } from '../portal/session';
 import { apiBase } from '../../apiBase';
 import { H, W, drawBack, drawFront, loadImage, qrText, type Card } from './idCardDraw';
 
 const API = `${apiBase()}/api/idcard/me/`;
+
+/* Mirrors idcard.views.complete(): what HR's Identity Cards tool needs. */
+const missingOf = (c: Card) => [!c.photo && 'photo', !c.bloodGroup && 'blood group',
+  !c.emergencyMobile && 'emergency number', !c.mobile && 'mobile'].filter(Boolean) as string[];
 
 
 export function MyIdCard({ onClose }: { onClose: () => void }) {
@@ -34,9 +38,13 @@ export function MyIdCard({ onClose }: { onClose: () => void }) {
   const [sides, setSides] = useState<{ front: string; back: string } | null>(null);
   const canvases = useRef<{ front: HTMLCanvasElement; back: HTMLCanvasElement } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  /* The photo / details panel: open until the card is complete, then hidden
+     behind the pencil on the card. null until the first answer decides it. */
+  const [editing, setEditing] = useState<boolean | null>(null);
 
   const take = useCallback((d: Card) => {
     setCard(d);
+    setEditing(e => (e === null ? missingOf(d).length > 0 : e));
     setForm({ bloodGroup: d.bloodGroupSource === 'self' ? d.bloodGroup : '', emergencyMobile: d.emergencyMobile,
       mobile: d.mobileSource === 'self' ? d.mobile : '' });
   }, []);
@@ -84,6 +92,8 @@ export function MyIdCard({ onClose }: { onClose: () => void }) {
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'That did not save.');
       take(d);
+      // Saved and complete: put the panel away; the pencil brings it back.
+      if (what === 'save' && missingOf(d).length === 0) setEditing(false);
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'That did not save.');
     } finally {
@@ -144,10 +154,17 @@ export function MyIdCard({ onClose }: { onClose: () => void }) {
             {err ? <p className="text-rose-700 font-semibold">{err}</p> : <Loader2 className="w-7 h-7 animate-spin mx-auto text-amber-500" />}
           </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-[1fr_20rem] gap-5 p-5">
-            <div className="grid grid-cols-2 gap-4 items-start">
+          <div className={editing ? 'grid grid-cols-1 lg:grid-cols-[1fr_20rem] gap-5 p-5' : 'p-5'}>
+            <div className={`grid grid-cols-2 gap-4 items-start ${editing ? '' : 'max-w-2xl mx-auto'}`}>
               {(['front', 'back'] as const).map(side => (
-                <figure key={side} className="text-center">
+                <figure key={side} className="relative text-center">
+                  {side === 'front' && !editing && (
+                    <button type="button" onClick={() => setEditing(true)} title="Edit photo and details"
+                      aria-label="Edit photo and details"
+                      className="absolute -top-2 -right-2 z-[1] w-8 h-8 rounded-full bg-white shadow-md ring-1 ring-amber-300 text-amber-700 hover:bg-amber-50 flex items-center justify-center">
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                   {sides
                     ? <img src={sides[side]} alt={`ID card ${side}`} className="w-full rounded-xl shadow-lg ring-1 ring-slate-200" />
                     : <div className="aspect-[54/86] rounded-xl bg-slate-100 animate-pulse" />}
@@ -156,7 +173,7 @@ export function MyIdCard({ onClose }: { onClose: () => void }) {
               ))}
             </div>
 
-            <div className="space-y-4">
+            {editing && <div className="space-y-4">
               <section className="rounded-xl ring-1 ring-slate-200 p-4">
                 <p className="text-[13px] font-black text-slate-800">ID card photo</p>
                 <p className="mt-0.5 text-[11.5px] text-slate-500">A passport-size photo: face the camera, plain background. It is cropped to fit.</p>
@@ -206,31 +223,33 @@ export function MyIdCard({ onClose }: { onClose: () => void }) {
                   <span className="mt-1 block text-[10.5px] text-slate-400">Leave blank to use your work number from HR records.</span>
                 </label>
                 {err && <p className="rounded-lg bg-rose-50 px-3 py-2 text-[12px] font-semibold text-rose-700">{err}</p>}
-                <button type="button" disabled={!dirty || !!busy} onClick={() => void send({ method: 'PATCH', body: JSON.stringify(form) })}
-                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 px-3 py-2 text-[13px] font-black text-white disabled:opacity-40">
-                  {busy === 'save' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}Save details
-                </button>
+                {/* Nothing to save on a complete card: the same button closes the panel. */}
+                {!dirty && missingOf(card).length === 0 ? (
+                  <button type="button" disabled={!!busy} onClick={() => setEditing(false)}
+                    className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 px-3 py-2 text-[13px] font-black text-white disabled:opacity-40">
+                    <Check className="w-4 h-4" />Done
+                  </button>
+                ) : (
+                  <button type="button" disabled={!dirty || !!busy} onClick={() => void send({ method: 'PATCH', body: JSON.stringify(form) })}
+                    className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 px-3 py-2 text-[13px] font-black text-white disabled:opacity-40">
+                    {busy === 'save' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}Save details
+                  </button>
+                )}
               </section>
 
               {/* Mirrors idcard.views.complete(): only a complete card reaches
                   the Identity Cards tool, where HR downloads it for printing. */}
-              {(() => {
-                const missing = [!card.photo && 'photo', !card.bloodGroup && 'blood group',
-                  !card.emergencyMobile && 'emergency number', !card.mobile && 'mobile'].filter(Boolean);
-                return missing.length
-                  ? <p className="rounded-lg bg-amber-50 ring-1 ring-amber-200 px-3 py-2 text-[12px] font-semibold text-amber-800">
-                      Add your {missing.join(', ')} to complete the card. Only complete cards go to HR for printing.
-                    </p>
-                  : <p className="rounded-lg bg-teal-50 ring-1 ring-teal-200 px-3 py-2 text-[12px] font-semibold text-teal-800">
-                      Your card is complete and has gone to HR for printing.
-                    </p>;
-              })()}
+              {missingOf(card).length > 0 && (
+                <p className="rounded-lg bg-amber-50 ring-1 ring-amber-200 px-3 py-2 text-[12px] font-semibold text-amber-800">
+                  Add your {missingOf(card).join(', ')} to complete the card. Only complete cards go to HR for printing.
+                </p>
+              )}
 
               <p className="text-[11px] text-slate-400 leading-relaxed">
                 Name, employee code, department, designation and joining date come from HR records.
                 If one is wrong, ask People &amp; Culture to correct it in HRMS.
               </p>
-            </div>
+            </div>}
           </div>
         )}
       </div>
