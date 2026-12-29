@@ -9,7 +9,7 @@
    field on the first.
 
    Open to everyone signed in (no grant), like Wishes. The rules are the
-   server's (/api/nominations/me/): 2 to 10 colleagues a round, 1 to 4 of the
+   server's (/api/nominations/me/): 2 to 8 colleagues a round, 1 to 4 of the
    8 values each, nobody twice, never yourself. This file is the shell, the
    hero and the tabs; each screen is its own file beside it.
 

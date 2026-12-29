@@ -27,7 +27,7 @@ const day = (s: string | null) =>
 const BLANK: CycleRow = {
   month: '', monthLabel: '', title: '', opensOn: null, closesOn: null,
   isOpen: true, whyShut: '', exists: false, announced: false,
-  announcedAt: null, announcedBy: '', nominations: 0,
+  announcedAt: null, announcedBy: '', nominations: 0, resolutions: 0, awards: 0,
 };
 
 export function SetupScreen() {
@@ -153,6 +153,9 @@ export function SetupScreen() {
 
             <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-slate-500">
               <Users className="w-3.5 h-3.5" />{c.nominations.toLocaleString('en-IN')} nominations
+              {c.resolutions > 0 && (
+                <span className="text-teal-700">· {c.resolutions.toLocaleString('en-IN')} resolutions</span>
+              )}
             </span>
 
             <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-black ring-1
@@ -168,10 +171,15 @@ export function SetupScreen() {
                            text-[12px] font-black text-slate-700 hover:bg-slate-50">
                 <Pencil className="w-3.5 h-3.5" />Dates
               </button>
+              {/* Enabled when the round holds ANYTHING -- nominations,
+                  resolutions or an award. Gating on the nomination count
+                  alone meant a round whose nominations had already gone
+                  could not be cleared of the rest. */}
               <button type="button" onClick={() => { setWiping(c); setTyped(''); }}
-                disabled={busy || !c.nominations || c.announced}
+                disabled={busy || !(c.nominations || c.resolutions || c.awards) || c.announced}
                 title={c.announced ? 'Take the announcement back first'
-                  : c.nominations ? 'Delete every nomination in this month' : 'Nothing to delete'}
+                  : (c.nominations || c.resolutions || c.awards)
+                    ? 'Delete everything in this round — both steps' : 'Nothing to delete'}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-white ring-1 ring-rose-300 px-3 py-1.5
                            text-[12px] font-black text-rose-700 hover:bg-rose-50 disabled:opacity-40">
                 <Trash2 className="w-3.5 h-3.5" />Reset
@@ -235,10 +243,12 @@ export function SetupScreen() {
             <TriangleAlert className="w-5 h-5 text-rose-600 flex-shrink-0 mt-0.5" />
             <p className="text-[13px] text-rose-900 leading-relaxed">
               <span className="font-black">
-                Every one of the {wiping?.nominations.toLocaleString('en-IN')} nominations{inPeriod(wiping?.monthLabel)} will
-                be deleted.
+                Both steps{inPeriod(wiping?.monthLabel)} will be deleted:{' '}
+                {wiping?.nominations.toLocaleString('en-IN')} nominations,{' '}
+                {wiping?.resolutions.toLocaleString('en-IN')} resolutions
+                {wiping?.awards ? ` and the resolution award` : ''}.
               </span>{' '}
-              This cannot be undone. Everyone who had sent theirs will be able to send again.
+              This cannot be undone. Everyone who had taken part will be able to do so again.
             </p>
           </div>
           <p className="text-[13px] text-slate-600 leading-relaxed">

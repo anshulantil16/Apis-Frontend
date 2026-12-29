@@ -952,7 +952,7 @@ which is the shell and the tabs and nothing else:
   level, a department or a job title, and the server checks the grant again on
   every call.
 
-The rules (2 to 6 colleagues, 1 to 4 values each, nobody twice, never
+The rules (2 to 8 colleagues, 1 to 4 values each, nobody twice, never
 yourself) arrive on the form answer and are mirrored here **only so the button
 can say what is missing** — `api.ts` hard-codes none of them.
 
@@ -1091,8 +1091,15 @@ won and someone reading to run the activity want different pages.
 ### Undoing a send
 
 The eraser beside a submitted row on **Taking part** clears one person
-(`canManage` only) and the confirm says they will be able to send again.
-**Reset** on a Setup row deletes the whole month and needs `RESET` typed in —
-the button is disabled, with a reason in its tooltip, on a month that is
-announced or empty. The server checks the typed word and the announcement
-again, so neither guard lives only here.
+(`canManage` only) and the confirm names **both steps** — their nominations
+and their resolution — because that is what the server now deletes. **Reset**
+on a Setup row deletes the whole round, both steps, and needs `RESET` typed
+in. The server checks the typed word and the announcement again, so neither
+guard lives only here.
+
+**The Reset button enables on `nominations || resolutions || awards`**, never
+the nomination count alone. Gating on that count meant a round whose
+nominations had already gone could not be cleared of the rest — the button
+read "nothing to delete" over two full tables, which is half of the
+29-12-2026 "the resolution is not getting reset" report. `CycleRow` carries
+all three counts for exactly this.
