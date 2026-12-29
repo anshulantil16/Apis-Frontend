@@ -74,6 +74,39 @@ export interface NpdProject {
   updates: NpdUpdate[];
   /** Where each accept/reject proof stands, worked out by the server. */
   proofs?: NpdProof[];
+  /** Stages that take attachments (Recipe, Lab Trial, CLT, Packaging, Artwork, Costing). */
+  attachStages?: number[];
+  attachments?: NpdAttachment[];
+}
+
+/** A file attached at one stage (jpg, png, pdf, pptx). */
+export interface NpdAttachment {
+  id: number; phase: number; name: string; size: number; by: string; onDate: string; canDelete: boolean;
+}
+
+export const ATTACH_ACCEPT = '.jpg,.jpeg,.png,.pdf,.pptx';
+
+export const uploadNpdAttachment = (id: number, stage: number, file: File) => {
+  const fd = new FormData();
+  fd.append('file', file);
+  return call<NpdProject>(`/products/${id}/stages/${stage}/files/`, { method: 'POST', body: fd });
+};
+
+export const deleteNpdAttachment = (id: number, fileId: number) =>
+  call<NpdProject>(`/products/${id}/files/${fileId}/`, { method: 'DELETE' });
+
+/** Fetch an attachment with the session token and save it under its own name. */
+export async function downloadNpdAttachment(id: number, a: NpdAttachment) {
+  const r = await apiFetch(`${NPD_API}/products/${id}/files/${a.id}/`);
+  if (!r.ok) {
+    const d = await r.json().catch(() => ({}));
+    throw new Error(d.error || 'Could not download the file.');
+  }
+  const url = URL.createObjectURL(await r.blob());
+  const link = document.createElement('a');
+  link.href = url; link.download = a.name;
+  document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 /** One accept/reject proof at Artwork Development. A rejection starts a day

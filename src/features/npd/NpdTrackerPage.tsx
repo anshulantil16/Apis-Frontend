@@ -16,11 +16,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Activity, AlertTriangle, XCircle, Archive, Download, RotateCcw, Box, CalendarDays, Check, CheckCircle2, ChevronRight, ClipboardList, Clock,
+  Activity, AlertTriangle, XCircle, Archive, Download, RotateCcw, Box, CalendarDays, Check, CheckCircle2, ChevronRight, ClipboardList, Clock, Paperclip, Trash2, FileText, Image as ImageIcon,
   ChevronDown, ChevronUp, Eye, Hourglass, KeyRound, MoreVertical, Layers, Loader, Package, PauseCircle, Plus, Search, Send, Tag, UserRound, X,
 } from 'lucide-react';
 import {
   PHASES, addNpdBrief, addNpdProduct, addNpdStageNote, daysSince, fmtDate, latestUpdate, stageDates, listNpd,
+  ATTACH_ACCEPT, uploadNpdAttachment, deleteNpdAttachment, downloadNpdAttachment,
   searchNpdPeople, setNpdOwner, setNpdRemoved, setNpdHalt, setNpdAccess, removeNpdAccess, resetNpd, searchNpdEmployees, type NpdEmployee, addNpdManager, removeNpdManager, type NpdPerson, type NpdProject, type NpdAccessRow, type NpdUpdate as NpdUpdateRow,
 } from './npdData';
 import { downloadNpdExcel } from './npdExcel';
@@ -504,6 +505,10 @@ function StageModal({ p, stage: opened, mode, lists, onSaved, onClose }: {
           );
         })()}
 
+        {(mode === 'view' || (mode === 'update' && mayEdit)) && p.attachStages?.includes(stage) && (
+          <StageAttachments p={p} stage={stage} canAdd={editable.includes(stage) && !p.halt && !p.removed} onSaved={onSaved} />
+        )}
+
         {mode === 'update' && (() => {
           /* Completed stages of this product, in stage order, with their dates. */
           const done = [...p.completedStages].sort((a, b) => a - b);
@@ -607,6 +612,102 @@ function StageModal({ p, stage: opened, mode, lists, onSaved, onClose }: {
 
       </div>
     </Modal>
+  );
+}
+
+/* ── attachments at one stage ──────────────────────────────────────────── */
+const ATTACH_EXTS = ['jpg', 'jpeg', 'png', 'pdf', 'pptx'];
+const ATTACH_MAX_MB = 25;
+
+function fmtSize(b: number) {
+  return b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`;
+}
+
+function StageAttachments({ p, stage, canAdd, onSaved }: {
+  p: NpdProject; stage: number; canAdd: boolean; onSaved: (p: NpdProject) => void;
+}) {
+  const files = (p.attachments ?? []).filter(a => a.phase === stage).reverse();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+
+  const pick = async (list: FileList | null) => {
+    if (!list?.length) return;
+    setErr('');
+    setBusy(true);
+    try {
+      let latest: NpdProject | null = null;
+      for (const f of Array.from(list)) {
+        const ext = f.name.split('.').pop()?.toLowerCase() ?? '';
+        if (!ATTACH_EXTS.includes(ext)) throw new Error(`${f.name}: only .jpg, .png, .pdf and .pptx files can be attached.`);
+        if (f.size > ATTACH_MAX_MB * 1024 * 1024) throw new Error(`${f.name}: keep each file under ${ATTACH_MAX_MB} MB.`);
+        latest = await uploadNpdAttachment(p.id, stage, f);
+        onSaved(latest);
+      }
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = '';
+    }
+  };
+
+  const remove = async (id: number, name: string) => {
+    if (!window.confirm(`Remove ${name}?`)) return;
+    setErr('');
+    try { onSaved(await deleteNpdAttachment(p.id, id)); } catch (e) { setErr((e as Error).message); }
+  };
+
+  const open = async (a: (typeof files)[number]) => {
+    setErr('');
+    try { await downloadNpdAttachment(p.id, a); } catch (e) { setErr((e as Error).message); }
+  };
+
+  return (
+    <div className="rounded-2xl border border-amber-100 bg-white p-4">
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <p className={`${labelCls} !mb-0 flex items-center gap-1.5`}><Paperclip className="w-3.5 h-3.5" /> Attachments · {files.length}</p>
+        {canAdd && (
+          <>
+            <input ref={input} type="file" multiple accept={ATTACH_ACCEPT} className="hidden"
+              onChange={e => pick(e.target.files)} />
+            <button type="button" disabled={busy} onClick={() => input.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-amber-400 to-orange-500 px-3 py-1.5
+                         text-[12px] font-black text-white shadow-sm hover:brightness-105 disabled:opacity-60">
+              {busy ? <Loader className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+              {busy ? 'Uploading…' : 'Attach'}
+            </button>
+          </>
+        )}
+      </div>
+      {canAdd && <p className="mb-2 text-[11px] text-slate-500">.jpg, .png, .pdf or .pptx · up to {ATTACH_MAX_MB} MB each</p>}
+      <ErrorLine text={err} />
+      {files.length === 0
+        ? <p className="text-[12px] text-slate-500">No files attached at this stage.</p>
+        : (
+          <ul className="divide-y divide-slate-100 rounded-xl border border-slate-100">
+            {files.map(a => {
+              const img = /\.(jpe?g|png)$/i.test(a.name);
+              return (
+                <li key={a.id} className="flex items-center gap-2 px-3 py-2">
+                  {img ? <ImageIcon className="w-4 h-4 shrink-0 text-sky-600" /> : <FileText className="w-4 h-4 shrink-0 text-orange-600" />}
+                  <button type="button" onClick={() => open(a)} title="Download"
+                    className="flex-1 min-w-0 text-left">
+                    <span className="block truncate text-[12.5px] font-bold text-slate-800 hover:text-orange-600">{a.name}</span>
+                    <span className="block text-[11px] text-slate-500">{fmtSize(a.size)} · {a.by || '—'} · {fmtDate(a.onDate)}</span>
+                  </button>
+                  <button type="button" onClick={() => open(a)} title="Download"
+                    className="p-1.5 rounded-lg text-slate-500 hover:bg-amber-50 hover:text-orange-600"><Download className="w-4 h-4" /></button>
+                  {a.canDelete && (
+                    <button type="button" onClick={() => remove(a.id, a.name)} title="Remove"
+                      className="p-1.5 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600"><Trash2 className="w-4 h-4" /></button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+    </div>
   );
 }
 
