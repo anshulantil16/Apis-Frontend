@@ -81,14 +81,15 @@ export interface NpdProject {
 
 /** A file attached at one stage (jpg, png, pdf, pptx). */
 export interface NpdAttachment {
-  id: number; phase: number; name: string; size: number; by: string; onDate: string; canDelete: boolean;
+  id: number; phase: number; updateId: number | null; name: string; size: number; by: string; onDate: string; canDelete: boolean;
 }
 
 export const ATTACH_ACCEPT = '.jpg,.jpeg,.png,.pdf,.pptx';
 
-export const uploadNpdAttachment = (id: number, stage: number, file: File) => {
+export const uploadNpdAttachment = (id: number, stage: number, file: File, updateId?: number) => {
   const fd = new FormData();
   fd.append('file', file);
+  if (updateId) fd.append('updateId', String(updateId));
   return call<NpdProject>(`/products/${id}/stages/${stage}/files/`, { method: 'POST', body: fd });
 };
 

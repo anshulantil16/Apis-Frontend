@@ -22,7 +22,7 @@ import {
 import {
   PHASES, addNpdBrief, addNpdProduct, addNpdStageNote, daysSince, fmtDate, latestUpdate, stageDates, listNpd,
   ATTACH_ACCEPT, uploadNpdAttachment, deleteNpdAttachment, downloadNpdAttachment,
-  searchNpdPeople, setNpdOwner, setNpdRemoved, setNpdHalt, setNpdAccess, removeNpdAccess, resetNpd, searchNpdEmployees, type NpdEmployee, addNpdManager, removeNpdManager, type NpdPerson, type NpdProject, type NpdAccessRow, type NpdUpdate as NpdUpdateRow,
+  searchNpdPeople, setNpdOwner, setNpdRemoved, setNpdHalt, setNpdAccess, removeNpdAccess, resetNpd, searchNpdEmployees, type NpdEmployee, addNpdManager, removeNpdManager, type NpdPerson, type NpdProject, type NpdAccessRow, type NpdAttachment, type NpdUpdate as NpdUpdateRow,
 } from './npdData';
 import { downloadNpdExcel } from './npdExcel';
 
@@ -182,12 +182,18 @@ function proofCount(u: NpdUpdateRow, all: NpdUpdateRow[]): { text: string; open:
 /** One saved entry: the note, and who/when, plus the status chip for a
  *  stage popup's Add entry. `all` (the product's updates) lets an
  *  accept/reject entry show its day count. */
-function EntryList({ rows, empty, all }: { rows: NpdUpdateRow[]; empty: string; all?: NpdUpdateRow[] }) {
+function EntryList({ rows, empty, all, files }: { rows: NpdUpdateRow[]; empty: string; all?: NpdUpdateRow[];
+  /** The product's attachments and what to do with one; each update shows its own on the right. */
+  files?: { p: NpdProject; onSaved: (p: NpdProject) => void };
+}) {
   if (rows.length === 0) return <p className="text-[12px] italic text-slate-400">{empty}</p>;
   return (
     <ol className="space-y-2">
-      {rows.map(u => (
-        <li key={u.id} className="rounded-xl bg-amber-50/70 border border-amber-100 p-3">
+      {rows.map(u => {
+        const mine = files ? (files.p.attachments ?? []).filter(a => a.updateId === u.id) : [];
+        return (
+        <li key={u.id} className="rounded-xl bg-amber-50/70 border border-amber-100 p-3 flex gap-3">
+          <div className="flex-1 min-w-0">
           {u.kind === 'progress' && u.phase != null && (
             <span className="inline-block mb-1.5 mr-1.5 rounded-full bg-amber-500 text-white px-2 py-0.5 text-[10.5px] font-black">
               Stage {u.phase + 1}: {PHASES[u.phase]?.label}
@@ -225,9 +231,49 @@ function EntryList({ rows, empty, all }: { rows: NpdUpdateRow[]; empty: string; 
             {fmtDate(u.onDate)} · {u.by || '—'}
             {u.completedStage && <span className="text-emerald-600"> · completed the stage</span>}
           </p>
+          </div>
+          {files && mine.length > 0 && <UpdateFiles p={files.p} files={mine} onSaved={files.onSaved} />}
         </li>
-      ))}
+        );
+      })}
     </ol>
+  );
+}
+
+/** An update's own files, in a column on the right of its card. */
+function UpdateFiles({ p, files, onSaved }: { p: NpdProject; files: NpdAttachment[]; onSaved: (p: NpdProject) => void }) {
+  const [err, setErr] = useState('');
+  const open = async (a: NpdAttachment) => {
+    setErr('');
+    try { await downloadNpdAttachment(p.id, a); } catch (e) { setErr((e as Error).message); }
+  };
+  const remove = async (a: NpdAttachment) => {
+    if (!window.confirm(`Remove ${a.name}?`)) return;
+    setErr('');
+    try { onSaved(await deleteNpdAttachment(p.id, a.id)); } catch (e) { setErr((e as Error).message); }
+  };
+  return (
+    <div className="w-44 shrink-0 space-y-1.5 border-l border-amber-200/70 pl-3">
+      <p className="flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-amber-700/80">
+        <Paperclip className="w-3 h-3" /> {files.length} file{files.length === 1 ? '' : 's'}
+      </p>
+      {files.map(a => (
+        <div key={a.id} className="flex items-center gap-1 rounded-lg bg-white border border-amber-100 px-2 py-1">
+          {/\.(jpe?g|png)$/i.test(a.name)
+            ? <ImageIcon className="w-3.5 h-3.5 shrink-0 text-sky-600" />
+            : <FileText className="w-3.5 h-3.5 shrink-0 text-orange-600" />}
+          <button type="button" onClick={() => open(a)} title={`Download ${a.name} (${fmtSize(a.size)})`}
+            className="flex-1 min-w-0 truncate text-left text-[11px] font-bold text-slate-700 hover:text-orange-600">
+            {a.name}
+          </button>
+          {a.canDelete && (
+            <button type="button" onClick={() => remove(a)} title="Remove"
+              className="p-0.5 rounded text-slate-400 hover:text-rose-600"><Trash2 className="w-3 h-3" /></button>
+          )}
+        </div>
+      ))}
+      {err && <p className="text-[10.5px] font-bold text-rose-600">{err}</p>}
+    </div>
   );
 }
 
@@ -250,7 +296,7 @@ function BriefList({ briefs, empty = 'No brief details yet.' }: { briefs: NpdUpd
 
 /** The small "Add" form: a text box, and a Status dropdown when `statuses`
  *  is given. The server checks the status against its own list. */
-function AddEntryForm({ label, placeholder, statuses, levels, decides, completeLabel, onSave, onCancel }: {
+function AddEntryForm({ label, placeholder, statuses, levels, decides, completeLabel, withFiles, onSave, onCancel }: {
   label: string; placeholder: string; statuses?: string[];
   /** Packaging Development only: Primary / Secondary / Tertiary, asked
    *  before the Status dropdown, which appears once one is picked. */
@@ -259,8 +305,23 @@ function AddEntryForm({ label, placeholder, statuses, levels, decides, completeL
   decides?: string[];
   /** Shown as a "mark complete" tick box when given. */
   completeLabel?: string;
-  onSave: (note: string, status: string, complete: boolean, level: string, decision: string) => Promise<void>; onCancel: () => void;
+  /** Offer "Attach files" (jpg, png, pdf, pptx) that go with this update. */
+  withFiles?: boolean;
+  onSave: (note: string, status: string, complete: boolean, level: string, decision: string, files: File[]) => Promise<void>; onCancel: () => void;
 }) {
+  const [files, setFiles] = useState<File[]>([]);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const addFiles = (list: FileList | null) => {
+    if (!list) return;
+    setErr('');
+    for (const f of Array.from(list)) {
+      const ext = f.name.split('.').pop()?.toLowerCase() ?? '';
+      if (!ATTACH_EXTS.includes(ext)) { setErr(`${f.name}: only .jpg, .png, .pdf and .pptx files can be attached.`); continue; }
+      if (f.size > ATTACH_MAX_MB * 1024 * 1024) { setErr(`${f.name}: keep each file under ${ATTACH_MAX_MB} MB.`); continue; }
+      setFiles(fs => [...fs, f]);
+    }
+    if (fileInput.current) fileInput.current.value = '';
+  };
   const [note, setNote] = useState('');
   const [status, setStatus] = useState('');
   const [level, setLevel] = useState('');
@@ -277,7 +338,7 @@ function AddEntryForm({ label, placeholder, statuses, levels, decides, completeL
     if (statuses && !status) { setErr('Choose a status.'); return; }
     if (needDecision && !decision) { setErr('Choose Accept or Reject.'); return; }
     setBusy(true); setErr('');
-    try { await onSave(note.trim(), status, complete, level, needDecision ? decision : ''); }
+    try { await onSave(note.trim(), status, complete, level, needDecision ? decision : '', files); }
     catch (e2) { setErr(e2 instanceof Error ? e2.message : 'Could not save.'); setBusy(false); }
   };
   return (
@@ -329,6 +390,32 @@ function AddEntryForm({ label, placeholder, statuses, levels, decides, completeL
             <p className="mt-1.5 text-[11px] font-bold text-rose-600">
               Days are counted from this rejection until this proof is accepted.
             </p>
+          )}
+        </div>
+      )}
+      {withFiles && (
+        <div>
+          <label className={labelCls}>Attachments (optional)</label>
+          <input ref={fileInput} type="file" multiple accept={ATTACH_ACCEPT} className="hidden"
+            onChange={e => addFiles(e.target.files)} />
+          <button type="button" onClick={() => fileInput.current?.click()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-1.5
+                       text-[12px] font-black text-amber-800 hover:bg-amber-50">
+            <Paperclip className="w-3.5 h-3.5" /> Attach files
+          </button>
+          <span className="ml-2 text-[11px] text-slate-500">.jpg, .png, .pdf or .pptx · up to {ATTACH_MAX_MB} MB each</span>
+          {files.length > 0 && (
+            <ul className="mt-2 space-y-1">
+              {files.map((f, i) => (
+                <li key={`${f.name}-${i}`} className="flex items-center gap-2 rounded-lg bg-white border border-slate-200 px-2.5 py-1.5">
+                  <FileText className="w-3.5 h-3.5 shrink-0 text-orange-600" />
+                  <span className="flex-1 min-w-0 truncate text-[12px] font-bold text-slate-700">{f.name}</span>
+                  <span className="text-[11px] text-slate-400">{fmtSize(f.size)}</span>
+                  <button type="button" onClick={() => setFiles(fs => fs.filter((_, j) => j !== i))} title="Remove"
+                    className="p-0.5 text-slate-400 hover:text-rose-600"><X className="w-3.5 h-3.5" /></button>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       )}
@@ -394,6 +481,7 @@ function StageModal({ p, stage: opened, mode, lists, onSaved, onClose }: {
 }) {
   const [adding, setAdding] = useState(false);
   const [briefSaved, setBriefSaved] = useState(false);
+  const [fileErr, setFileErr] = useState('');
   // The Update form picks its stage from a dropdown; the other modes are opened on one.
   // Stages this person may write at; stage-limited rights narrow the Update form's dropdown.
   const editable = p.editStages ?? (p.canUpdate ? PHASES.map((_, i) => i) : []);
@@ -493,9 +581,6 @@ function StageModal({ p, stage: opened, mode, lists, onSaved, onClose }: {
           );
         })()}
 
-        {mode === 'view' && p.attachStages?.includes(stage) && (
-          <StageAttachments p={p} stages={[stage]} addable={!p.halt && !p.removed && editable.includes(stage) ? [stage] : []} onSaved={onSaved} />
-        )}
 
         {mode === 'update' && (() => {
           /* Completed stages of this product, in stage order, with their dates. */
@@ -588,13 +673,34 @@ function StageModal({ p, stage: opened, mode, lists, onSaved, onClose }: {
               <div className="mb-3">
                 <AddEntryForm label="Stage details" placeholder="e.g. Artwork approved by marketing; printer quote awaited."
                   statuses={statuses} levels={levels} decides={decides} onCancel={() => setAdding(false)}
+                  withFiles={!!p.attachStages?.includes(stage)}
                   completeLabel={reached ? undefined : isLast ? 'Mark this stage complete — the product is launched' : 'Mark this stage complete'}
-                  onSave={async (n, st, c, lv, dc) => { onSaved(await addNpdStageNote(p.id, stage, { note: n, status: st, complete: c, ...(lv ? { packLevel: lv } : {}), ...(dc ? { decision: dc } : {}) })); setAdding(false); }} />
+                  onSave={async (n, st, c, lv, dc, fs) => {
+                    let saved = await addNpdStageNote(p.id, stage, { note: n, status: st, complete: c, ...(lv ? { packLevel: lv } : {}), ...(dc ? { decision: dc } : {}) });
+                    onSaved(saved);
+                    setAdding(false);
+                    // The update just written is the newest at this stage; its files go with it.
+                    const made = Math.max(...saved.updates.filter(u => u.phase === stage).map(u => u.id));
+                    const failed: string[] = [];
+                    for (const f of fs) {
+                      try { saved = await uploadNpdAttachment(p.id, stage, f, made); onSaved(saved); }
+                      catch (e) { failed.push(`${f.name}: ${(e as Error).message}`); }
+                    }
+                    setFileErr(failed.length ? `The update is saved, but ${failed.length === 1 ? 'a file' : 'some files'} could not be attached — ${failed.join('; ')}` : '');
+                  }} />
               </div>
             )}
             {/* While the Add form is open it stands alone; the saved
                 updates come back when it is saved or cancelled. */}
-            {!adding && <EntryList rows={history} all={p.updates} empty="No updates written at this stage." />}
+            <ErrorLine text={fileErr} />
+            {!adding && <EntryList rows={history} all={p.updates} empty="No updates written at this stage."
+              files={{ p, onSaved }} />}
+            {/* Files attached on their own (from the Update popup), not with an update. */}
+            {!adding && p.attachStages?.includes(stage) && (p.attachments ?? []).some(a => a.phase === stage && !a.updateId) && (
+              <div className="mt-3">
+                <StageAttachments p={p} stages={[stage]} addable={[]} loose onSaved={onSaved} />
+              </div>
+            )}
           </div>
         )}
 
@@ -613,10 +719,12 @@ function fmtSize(b: number) {
 
 /** Files at the given stages. `addable` = the stages this person may attach
  *  to; with more than one, a small picker says which stage a file goes to. */
-function StageAttachments({ p, stages, addable, prefer, onSaved }: {
-  p: NpdProject; stages: number[]; addable: number[]; prefer?: number; onSaved: (p: NpdProject) => void;
+function StageAttachments({ p, stages, addable, prefer, loose, onSaved }: {
+  p: NpdProject; stages: number[]; addable: number[]; prefer?: number;
+  /** Only files attached on their own, not with an update. */
+  loose?: boolean; onSaved: (p: NpdProject) => void;
 }) {
-  const files = (p.attachments ?? []).filter(a => stages.includes(a.phase)).reverse();
+  const files = (p.attachments ?? []).filter(a => stages.includes(a.phase) && (!loose || !a.updateId)).reverse();
   const many = stages.length > 1;
   const canAdd = addable.length > 0;
   const [target, setTarget] = useState(prefer != null && addable.includes(prefer) ? prefer : addable[0]);
@@ -660,7 +768,7 @@ function StageAttachments({ p, stages, addable, prefer, onSaved }: {
   return (
     <div className="rounded-2xl border border-amber-100 bg-white p-4">
       <div className="flex items-center justify-between gap-2 mb-2">
-        <p className={`${labelCls} !mb-0 flex items-center gap-1.5`}><Paperclip className="w-3.5 h-3.5" /> Attachments · {files.length}</p>
+        <p className={`${labelCls} !mb-0 flex items-center gap-1.5`}><Paperclip className="w-3.5 h-3.5" /> {loose ? 'Other files' : 'Attachments'} · {files.length}</p>
         {canAdd && (
           <>
             <input ref={input} type="file" multiple accept={ATTACH_ACCEPT} className="hidden"
