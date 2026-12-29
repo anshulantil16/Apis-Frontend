@@ -15,8 +15,8 @@ export const PHASES = [
   { short: 'Mfg Mode',    label: 'Manufacturing Mode Division' },
   { short: 'Feasibility', label: 'Feasibility Choice' },
   { short: 'Recipe',      label: 'Recipe Finalization' },
-  { short: 'Lab Trial',   label: 'Lab Trial' },
   { short: 'CLT',         label: 'CLT (Central Location Test)' },
+  { short: 'Lab Test',    label: 'Lab Test' },
   { short: 'Packaging',   label: 'Packaging Development' },
   { short: 'Artwork',     label: 'Artwork Development & Finalization' },
   { short: 'Costing',     label: 'Costing Finalization' },
@@ -74,7 +74,7 @@ export interface NpdProject {
   updates: NpdUpdate[];
   /** Where each accept/reject proof stands, worked out by the server. */
   proofs?: NpdProof[];
-  /** Stages that take attachments (Recipe, Lab Trial, CLT, Packaging, Artwork, Costing). */
+  /** Stages that take attachments (Recipe, CLT, Lab Test, Packaging, Artwork, Costing). */
   attachStages?: number[];
   attachments?: NpdAttachment[];
 }
