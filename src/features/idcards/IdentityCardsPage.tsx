@@ -4,6 +4,9 @@
    IDENTITY_CARDS). Lists the cards people have saved through profile menu
    > Identity Card, newest first, with the counts worked out on the server.
    The date filter is the day a card was last saved (photo or details).
+   Only COMPLETE cards are listed and downloaded - photo, blood group,
+   emergency number and mobile - the server decides (idcard.views.complete);
+   the rest are only counted.
 
    A card is opened from /api/idcard/people/<id>/ and drawn with the same
    idCardDraw.ts the person's own popup uses, so HR sees exactly the card the
@@ -11,7 +14,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import {
-  Camera, CameraOff, Droplet, Download, IdCard, Loader2, Phone, RefreshCw, Search, Users, X,
+  Download, Hourglass, IdCard, Loader2, RefreshCw, Search, Users, X,
 } from 'lucide-react';
 
 import { apiFetch } from '../portal/session';
@@ -27,7 +30,7 @@ interface Row {
 }
 interface Data {
   rows: Row[]; limited: boolean; firstDay: string | null; today: string;
-  counts: { cards: number; withPhoto: number; withoutPhoto: number; withBloodGroup: number; withEmergency: number };
+  counts: { cards: number; incomplete: number };
 }
 
 /* A local yyyy-mm-dd - never toISOString, which is UTC and gives yesterday
@@ -49,7 +52,6 @@ export function IdentityCardsPage() {
   const [preset, setPreset] = useState('all');
   const [text, setText] = useState('');
   const [q, setQ] = useState('');
-  const [photo, setPhoto] = useState('');
   const [data, setData] = useState<Data | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -67,7 +69,6 @@ export function IdentityCardsPage() {
       if (from) qs.set('from', from);
       if (to) qs.set('to', to);
       if (q) qs.set('q', q);
-      if (photo) qs.set('photo', photo);
       const r = await apiFetch(`${API}/all/?${qs}`);
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || `Could not load the cards (${r.status}).`);
@@ -77,7 +78,7 @@ export function IdentityCardsPage() {
     } finally {
       if (me === asked.current) setLoading(false);
     }
-  }, [from, to, q, photo]);
+  }, [from, to, q]);
   useEffect(() => { const t = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(t); }, [load]);
 
   /* The same filters as the list, so the file holds exactly the cards on
@@ -89,7 +90,6 @@ export function IdentityCardsPage() {
       if (from) qs.set('from', from);
       if (to) qs.set('to', to);
       if (q) qs.set('q', q);
-      if (photo) qs.set('photo', photo);
       const r = await apiFetch(`${API}/all/download/?${qs}`);
       if (!r.ok) {
         const d = await r.json().catch(() => ({}));
@@ -157,12 +157,6 @@ export function IdentityCardsPage() {
             onChange={e => { setTo(e.target.value); setPreset(''); }}
             className="rounded-lg ring-1 ring-slate-200 px-2 py-1.5 text-[12.5px] text-slate-800" />
         </label>
-        <select value={photo} onChange={e => setPhoto(e.target.value)}
-          className="rounded-lg ring-1 ring-slate-200 px-2.5 py-1.5 text-[12.5px] font-semibold text-slate-700 bg-white">
-          <option value="">Photo: any</option>
-          <option value="yes">With photo</option>
-          <option value="no">Without photo</option>
-        </select>
         <label className="ml-auto flex items-center gap-2 rounded-lg ring-1 ring-slate-200 px-2.5 py-1.5 min-w-[16rem]">
           <Search className="w-4 h-4 text-slate-400" />
           <input value={text} onChange={e => setText(e.target.value)} placeholder="Name, code, department…"
@@ -173,12 +167,9 @@ export function IdentityCardsPage() {
       {error && <p className="rounded-xl bg-rose-50 ring-1 ring-rose-200 px-4 py-3 text-sm font-semibold text-rose-700">{error}</p>}
 
       {c && (
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-          <Tile icon={IdCard} tone="border-l-amber-400 text-amber-600 bg-amber-50" label="Cards saved" value={c.cards} />
-          <Tile icon={Camera} tone="border-l-teal-500 text-teal-600 bg-teal-50" label="With photo" value={c.withPhoto} />
-          <Tile icon={CameraOff} tone="border-l-rose-500 text-rose-600 bg-rose-50" label="Photo missing" value={c.withoutPhoto} />
-          <Tile icon={Droplet} tone="border-l-slate-400 text-slate-600 bg-slate-100" label="Blood group given" value={c.withBloodGroup} />
-          <Tile icon={Phone} tone="border-l-slate-400 text-slate-600 bg-slate-100" label="Emergency no. given" value={c.withEmergency} />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Tile icon={IdCard} tone="border-l-amber-400 text-amber-600 bg-amber-50" label="Cards ready to download" value={c.cards} />
+          <Tile icon={Hourglass} tone="border-l-slate-400 text-slate-600 bg-slate-100" label="Started but not complete (not listed)" value={c.incomplete} />
         </div>
       )}
 
@@ -187,8 +178,8 @@ export function IdentityCardsPage() {
       ) : data && data.rows.length === 0 ? (
         <div className="rounded-2xl bg-white ring-1 ring-slate-200 px-6 py-14 text-center">
           <Users className="w-9 h-9 mx-auto text-amber-500" />
-          <p className="mt-3 text-[15px] font-black text-slate-800">No cards match</p>
-          <p className="mt-1 text-[13px] text-slate-500">Cards appear here once people add their photo or details under profile menu › Identity Card.</p>
+          <p className="mt-3 text-[15px] font-black text-slate-800">No complete cards match</p>
+          <p className="mt-1 text-[13px] text-slate-500">A card appears here once its owner has added a photo, blood group, emergency number and mobile under profile menu › Identity Card.</p>
         </div>
       ) : data && (
         <>
@@ -222,7 +213,7 @@ function Person({ r, onOpen }: { r: Row; onOpen: () => void }) {
   return (
     <div className="rounded-2xl bg-white ring-1 ring-slate-200 p-3.5 flex gap-3 hover:shadow-md transition-shadow">
       <span className="w-[4.2rem] h-[5.4rem] rounded-lg bg-slate-100 ring-1 ring-slate-200 overflow-hidden flex-shrink-0 flex items-center justify-center">
-        {r.thumb ? <img src={r.thumb} alt="" className="w-full h-full object-cover" /> : <CameraOff className="w-5 h-5 text-slate-300" />}
+        {r.thumb && <img src={r.thumb} alt="" className="w-full h-full object-cover" />}
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-[14px] font-black text-slate-900 truncate">{r.name}</p>
@@ -230,8 +221,6 @@ function Person({ r, onOpen }: { r: Row; onOpen: () => void }) {
         <p className="text-[11.5px] text-slate-500 truncate">{role || '—'}</p>
         <div className="mt-1.5 flex flex-wrap gap-1">
           {r.bloodGroup && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10.5px] font-black text-rose-700">{r.bloodGroup}</span>}
-          {!r.hasPhoto && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-bold text-slate-500">No photo</span>}
-          {r.emergencyMobile && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-bold text-slate-600">Emergency no. ✓</span>}
         </div>
         <div className="mt-1.5 flex items-center gap-2">
           <span className="text-[10.5px] text-slate-400">Saved {when(r.updatedAt)}</span>
