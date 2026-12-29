@@ -12,8 +12,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Check, Flame, GraduationCap, Heart, Lightbulb, Rocket, ShieldCheck, Target, Users, X,
+  Award, BadgeCheck, BookOpen, Check, Flame, GraduationCap, Heart, Lightbulb, Paintbrush, Palette, Rocket,
+  Search, ShieldCheck, Sparkles, Star, Target, TrendingUp, Users, X,
 } from 'lucide-react';
+
+import { BeeMascot } from '../assistant/BeeMascot';
+import { ASK_APIS_STYLES } from '../assistant/askApisStyles';
 
 import type { Value } from './api';
 
@@ -118,6 +122,137 @@ export function ValueIcon({ v, size = 'md' }: { v: Value; size?: 'md' | 'lg' | '
                       text-white shadow-lg flex items-center justify-center`}>
       {artFor(v.key).icon}
     </span>
+  );
+}
+
+/* ── A value's popup scene ─────────────────────────────────────────────── */
+
+/* Ask APIS's bee acting out each value, floating in the middle of the popup.
+   Pictures only - the popup's title already names the value. Decoration,
+   like ART: nothing is read off it. Every animation stops for people who ask
+   for reduced motion (the bee's own classes do this in ASK_APIS_STYLES). */
+
+const P = 'absolute drop-shadow-md';   // a prop beside the bee
+
+function BeeAct({ k }: { k: string }) {
+  switch (k) {
+    case 'unity':         // three bees, arm in arm
+      return (
+        <div className="relative w-64 h-40">
+          <span className="absolute left-0 top-6"><BeeMascot size={104} still /></span>
+          <span className="absolute right-0 top-6"><BeeMascot size={104} still /></span>
+          <span className="absolute left-1/2 -translate-x-1/2 top-0 z-10"><BeeMascot size={124} waving /></span>
+          <Sparkles className={`${P} -top-3 left-10 w-6 h-6 text-emerald-500 animate-sparkle`} />
+          <Sparkles className={`${P} -top-4 right-12 w-5 h-5 text-emerald-500 animate-sparkle [animation-delay:1s]`} />
+        </div>
+      );
+    case 'passion':       // hugging a big heart
+      return (
+        <div className="relative w-56 h-44">
+          <span className="absolute left-2 top-0"><BeeMascot size={150} /></span>
+          <Heart className={`${P} right-4 top-16 w-24 h-24 text-rose-500 fill-rose-500 animate-pulse`} />
+          <Heart className={`${P} left-0 top-2 w-6 h-6 text-rose-400 fill-rose-400 animate-float`} />
+          <Heart className={`${P} right-10 -top-1 w-5 h-5 text-rose-400 fill-rose-400 animate-float-slow`} />
+        </div>
+      );
+    case 'learning':      // cap on, reading, an idea
+      return (
+        <div className="relative w-56 h-44">
+          <span className="absolute left-4 top-4"><BeeMascot size={146} /></span>
+          <GraduationCap className={`${P} left-[50px] top-4 w-14 h-14 text-slate-800 fill-slate-700 -rotate-12`} />
+          <BookOpen className={`${P} right-2 bottom-2 w-20 h-20 text-sky-600 fill-sky-200`} />
+          <Lightbulb className={`${P} right-8 top-0 w-10 h-10 text-amber-500 fill-yellow-300 animate-glow rounded-full`} />
+        </div>
+      );
+    case 'integrity':     // holding a shield
+      return (
+        <div className="relative w-56 h-44">
+          <span className="absolute left-2 top-2"><BeeMascot size={146} /></span>
+          <ShieldCheck className={`${P} right-2 top-12 w-24 h-24 text-white fill-violet-500`} />
+          <Sparkles className={`${P} right-0 top-2 w-6 h-6 text-violet-500 animate-sparkle`} />
+          <Sparkles className={`${P} left-0 bottom-4 w-5 h-5 text-violet-400 animate-sparkle [animation-delay:1.3s]`} />
+        </div>
+      );
+    case 'customer':      // magnifier on the target
+      return (
+        <div className="relative w-56 h-44">
+          <span className="absolute left-0 top-0"><BeeMascot size={146} /></span>
+          <Search className={`${P} right-6 top-4 w-16 h-16 text-sky-700 animate-float`} strokeWidth={2.5} />
+          <Target className={`${P} right-0 bottom-0 w-20 h-20 text-red-500 fill-white`} strokeWidth={2.5} />
+        </div>
+      );
+    case 'transformation': // flying up on a rising arrow
+      return (
+        <div className="relative w-60 h-44">
+          <TrendingUp className={`${P} left-0 bottom-0 w-40 h-24 text-fuchsia-500`} strokeWidth={3} />
+          <Rocket className={`${P} left-2 bottom-8 w-12 h-12 text-orange-500 fill-amber-300 -rotate-12`} />
+          <span className="absolute right-0 top-0 rotate-[-10deg]"><BeeMascot size={140} busy /></span>
+          <Sparkles className={`${P} left-24 top-2 w-6 h-6 text-fuchsia-500 animate-sparkle`} />
+        </div>
+      );
+    case 'commitment':    // a winner's rosette
+      return (
+        <div className="relative w-56 h-44">
+          <span className="absolute left-0 top-0"><BeeMascot size={146} /></span>
+          <Award className={`${P} right-2 top-14 w-24 h-24 text-green-600 fill-yellow-300`} />
+          <BadgeCheck className={`${P} right-8 top-4 w-10 h-10 text-white fill-green-500 animate-float`} />
+        </div>
+      );
+    case 'creativity':    // palette and brush
+      return (
+        <div className="relative w-56 h-44">
+          <span className="absolute left-2 top-2"><BeeMascot size={146} waving /></span>
+          <Palette className={`${P} right-2 bottom-2 w-20 h-20 text-amber-700 fill-amber-100`} />
+          <Paintbrush className={`${P} right-4 top-2 w-12 h-12 text-cyan-600 rotate-12 animate-float`} />
+          <Sparkles className={`${P} left-0 top-4 w-6 h-6 text-cyan-500 animate-sparkle`} />
+        </div>
+      );
+    default:
+      return <BeeMascot size={150} />;
+  }
+}
+
+// Faint honeycomb in two corners, like the value cards.
+function Honeycomb({ className }: { className: string }) {
+  const hex = 'M15 0 L30 8.66 L30 25.98 L15 34.64 L0 25.98 L0 8.66 Z';
+  return (
+    <svg aria-hidden viewBox="0 0 80 72" className={`absolute w-24 h-24 opacity-30 ${className}`}>
+      {[[0, 0], [32, 0], [16, 28], [48, 28], [0, 56]].map(([x, y], i) => (
+        <path key={i} d={hex} transform={`translate(${x} ${y - 10}) scale(0.95)`}
+          fill="white" stroke="currentColor" strokeWidth="1.5" />
+      ))}
+    </svg>
+  );
+}
+
+// Stars stay in the upper part: the hill at the bottom carries the text.
+const SPARKS = [[8, 18, 0], [86, 14, 0.7], [14, 52, 1.5], [90, 50, 2.2], [50, 6, 1.1], [72, 30, 2.8]] as const;
+
+export function ValueScene({ v }: { v: Value }) {
+  const art = artFor(v.key);
+  return (
+    <div className={`relative overflow-hidden rounded-3xl ring-1 ${art.soft} pt-6 pb-20 flex items-center justify-center`}>
+      <style>{ASK_APIS_STYLES}</style>
+      {/* light, a hill in the value's colour, honeycomb */}
+      <span aria-hidden className="absolute -left-10 -top-10 w-48 h-48 rounded-full bg-white/70 blur-2xl animate-aurora motion-reduce:animate-none" />
+      <span aria-hidden className={`absolute -left-[10%] -right-[10%] -bottom-20 h-40 rounded-[50%] bg-gradient-to-r ${art.grad} opacity-40`} />
+      <Honeycomb className={`-right-4 -top-4 ${art.ink}`} />
+      <Honeycomb className={`-left-4 -bottom-6 ${art.ink}`} />
+      {SPARKS.map(([x, y, d], i) => (
+        <Star key={i} aria-hidden className={`absolute w-3.5 h-3.5 ${art.ink} fill-current animate-sparkle motion-reduce:animate-none`}
+          style={{ left: `${x}%`, top: `${y}%`, animationDelay: `${d}s` }} />
+      ))}
+
+      {/* the bee, floating */}
+      <div className="relative flex flex-col items-center">
+        <div className="animate-float motion-reduce:animate-none">
+          <div className="animate-pop"><BeeAct k={v.key} /></div>
+        </div>
+      </div>
+      {/* the value's one line, on the hill - the bee and stars stay above it */}
+      <p className="absolute inset-x-0 bottom-0 h-16 px-20 flex items-center justify-center text-center
+                    text-[16px] font-black text-slate-900 leading-snug">{v.meaning}</p>
+    </div>
   );
 }
 

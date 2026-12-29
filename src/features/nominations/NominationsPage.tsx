@@ -26,7 +26,7 @@ import { ParticipationScreen } from './ParticipationScreen';
 import { ResolutionScreen } from './ResolutionScreen';
 import { ResultsScreen } from './ResultsScreen';
 import { SetupScreen } from './SetupScreen';
-import { Backdrop, Ribbon, Skeleton, Stepper } from './ui';
+import { Backdrop, Skeleton, Stepper } from './ui';
 import type { StepState } from './ui';
 
 type Tab = 'mine' | 'resolution' | 'results' | 'participation' | 'setup';
@@ -139,8 +139,8 @@ export function NominationsPage() {
               UPLIFT Stars{form?.monthLabel ? ` · ${form.monthLabel}` : ''}
             </h1>
             <p className="mt-0.5 text-[13.5px] font-semibold text-amber-900/80">
-              Two steps: nominate colleagues who live our values, then take a resolution of your
-              own if you want to.
+              Please name who lifted you in 2026. Two steps: nominate colleagues, then take a
+              resolution of your own if you want to.
               {left !== null && (
                 <span className="ml-1.5 inline-block rounded-full bg-white/70 ring-1 ring-amber-300 px-2 py-0.5
                                  text-[11.5px] font-black text-amber-800">
@@ -172,7 +172,6 @@ export function NominationsPage() {
           </div>
         )}
 
-        {form && <div className="relative mt-4"><Ribbon values={form.values} /></div>}
       </div>
 
       {error && <p className="rounded-xl bg-rose-50 ring-1 ring-rose-200 px-4 py-3 text-sm font-semibold text-rose-700">{error}</p>}
