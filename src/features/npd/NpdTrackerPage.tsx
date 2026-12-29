@@ -398,8 +398,8 @@ function StageModal({ p, stage: opened, mode, lists, onSaved, onClose }: {
   // Stages this person may write at; stage-limited rights narrow the Update form's dropdown.
   const editable = p.editStages ?? (p.canUpdate ? PHASES.map((_, i) => i) : []);
   const mayEdit = editable.length > 0;
-  const [picked, setPicked] = useState(editable.includes(opened) || !mayEdit ? opened : editable[0]);
-  const stage = mode === 'update' ? picked : opened;
+  // No stage dropdown: the Update popup shows the stage the product is at (or the first one this person may edit).
+  const stage = mode === 'update' && mayEdit && !editable.includes(opened) ? editable[0] : opened;
   const { statuses, levels, decides } = lists(stage);
 
   const ph = PHASES[stage];
@@ -418,7 +418,6 @@ function StageModal({ p, stage: opened, mode, lists, onSaved, onClose }: {
   const imported = isCurrent || (p.done && isLast) ? p.updates.filter(u => u.phase === null && u.kind !== 'brief') : [];
   const history = [...imported, ...here].reverse();
   const briefs = p.updates.filter(u => u.kind === 'brief').reverse();
-  const progress = p.updates.filter(u => u.kind === 'progress').reverse();
   // Stages are worked in any order, so details can go on any of them.
   const canAddStage = editable.includes(stage);
 
@@ -449,24 +448,13 @@ function StageModal({ p, stage: opened, mode, lists, onSaved, onClose }: {
             {mode === 'details' && <BriefList briefs={briefs} />}
           </div>
         )}
-        {mode === 'details' && (
-          <div>
-            <SectionHead title="Updates" />
-            <BriefList briefs={progress} empty="No updates yet." />
-          </div>
-        )}
 
-        {mode === 'update' && mayEdit && (
-          <div>
-            <label className={labelCls}>Stage</label>
-            <select value={picked} onChange={e => { setPicked(Number(e.target.value)); }} className={inputCls}>
-              {PHASES.map((x, i) => editable.includes(i) && (
-                <option key={i} value={i}>
-                  {i + 1}. {x.label}{p.completedStages.includes(i) ? '  ✓ complete' : i === p.phase && !p.done ? '  · current' : ''}
-                </option>
-              ))}
-            </select>
-          </div>
+
+        {/* The Update popup: every file on the six attachment stages, and Attach for the ones this person may edit. */}
+        {mode === 'update' && (p.attachStages?.length ?? 0) > 0 && (
+          <StageAttachments p={p} stages={p.attachStages!}
+            addable={p.halt || p.removed ? [] : p.attachStages!.filter(i => editable.includes(i))}
+            prefer={stage} onSaved={onSaved} />
         )}
 
         {/* View details shows the brief details only. */}
@@ -505,8 +493,8 @@ function StageModal({ p, stage: opened, mode, lists, onSaved, onClose }: {
           );
         })()}
 
-        {(mode === 'view' || (mode === 'update' && mayEdit)) && p.attachStages?.includes(stage) && (
-          <StageAttachments p={p} stage={stage} canAdd={editable.includes(stage) && !p.halt && !p.removed} onSaved={onSaved} />
+        {mode === 'view' && p.attachStages?.includes(stage) && (
+          <StageAttachments p={p} stages={[stage]} addable={!p.halt && !p.removed && editable.includes(stage) ? [stage] : []} onSaved={onSaved} />
         )}
 
         {mode === 'update' && (() => {
@@ -623,10 +611,16 @@ function fmtSize(b: number) {
   return b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`;
 }
 
-function StageAttachments({ p, stage, canAdd, onSaved }: {
-  p: NpdProject; stage: number; canAdd: boolean; onSaved: (p: NpdProject) => void;
+/** Files at the given stages. `addable` = the stages this person may attach
+ *  to; with more than one, a small picker says which stage a file goes to. */
+function StageAttachments({ p, stages, addable, prefer, onSaved }: {
+  p: NpdProject; stages: number[]; addable: number[]; prefer?: number; onSaved: (p: NpdProject) => void;
 }) {
-  const files = (p.attachments ?? []).filter(a => a.phase === stage).reverse();
+  const files = (p.attachments ?? []).filter(a => stages.includes(a.phase)).reverse();
+  const many = stages.length > 1;
+  const canAdd = addable.length > 0;
+  const [target, setTarget] = useState(prefer != null && addable.includes(prefer) ? prefer : addable[0]);
+  const stage = addable.includes(target) ? target : addable[0];
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const input = useRef<HTMLInputElement>(null);
@@ -671,6 +665,12 @@ function StageAttachments({ p, stage, canAdd, onSaved }: {
           <>
             <input ref={input} type="file" multiple accept={ATTACH_ACCEPT} className="hidden"
               onChange={e => pick(e.target.files)} />
+            {addable.length > 1 && (
+              <select value={stage} onChange={e => setTarget(Number(e.target.value))} title="Attach to which stage"
+                className="ml-auto rounded-lg border border-amber-200 bg-white px-2 py-1.5 text-[12px] font-bold text-slate-700">
+                {addable.map(i => <option key={i} value={i}>{i + 1}. {PHASES[i].short}</option>)}
+              </select>
+            )}
             <button type="button" disabled={busy} onClick={() => input.current?.click()}
               className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-amber-400 to-orange-500 px-3 py-1.5
                          text-[12px] font-black text-white shadow-sm hover:brightness-105 disabled:opacity-60">
@@ -680,10 +680,12 @@ function StageAttachments({ p, stage, canAdd, onSaved }: {
           </>
         )}
       </div>
-      {canAdd && <p className="mb-2 text-[11px] text-slate-500">.jpg, .png, .pdf or .pptx · up to {ATTACH_MAX_MB} MB each</p>}
+      {canAdd && <p className="mb-2 text-[11px] text-slate-500">
+        {many && <>Attaching to <b>{stage + 1}. {PHASES[stage].label}</b> · </>}.jpg, .png, .pdf or .pptx · up to {ATTACH_MAX_MB} MB each</p>}
+      {many && !canAdd && <p className="mb-2 text-[11px] text-slate-500">Files from {stages.map(i => PHASES[i].short).join(', ')}.</p>}
       <ErrorLine text={err} />
       {files.length === 0
-        ? <p className="text-[12px] text-slate-500">No files attached at this stage.</p>
+        ? <p className="text-[12px] text-slate-500">{many ? 'No files attached yet.' : 'No files attached at this stage.'}</p>
         : (
           <ul className="divide-y divide-slate-100 rounded-xl border border-slate-100">
             {files.map(a => {
@@ -694,7 +696,7 @@ function StageAttachments({ p, stage, canAdd, onSaved }: {
                   <button type="button" onClick={() => open(a)} title="Download"
                     className="flex-1 min-w-0 text-left">
                     <span className="block truncate text-[12.5px] font-bold text-slate-800 hover:text-orange-600">{a.name}</span>
-                    <span className="block text-[11px] text-slate-500">{fmtSize(a.size)} · {a.by || '—'} · {fmtDate(a.onDate)}</span>
+                    <span className="block text-[11px] text-slate-500">{many && <b className="text-orange-700">{a.phase + 1}. {PHASES[a.phase].short} · </b>}{fmtSize(a.size)} · {a.by || '—'} · {fmtDate(a.onDate)}</span>
                   </button>
                   <button type="button" onClick={() => open(a)} title="Download"
                     className="p-1.5 rounded-lg text-slate-500 hover:bg-amber-50 hover:text-orange-600"><Download className="w-4 h-4" /></button>
