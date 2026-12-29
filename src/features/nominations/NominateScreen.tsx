@@ -32,7 +32,9 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
   const [picking, setPicking] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [done, setDone] = useState<Row[] | null>(null);
-  /* Their own promise for the year ahead. Optional, like each reason. */
+  /* Their own promise for the year ahead. **Required to send**, unlike each
+     colleague's reason -- there is one of these, it is about the person
+     filling the form, and the server refuses a send without it. */
   const [resolution, setResolution] = useState(form.resolution);
 
   const change = (uid: number, values: string[]) => {
@@ -68,6 +70,9 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
     : shut ? (form.cycle.whyShut || 'Nominations are closed just now.')
     : rows.length < form.min ? `Nominate at least ${form.min} colleagues — ${rows.length} so far.`
     : blank.length ? `Tick at least one value for ${blank[0].person.name}.`
+    // Last in the chain on purpose: it is the one thing not about a
+    // colleague, so it is what is left once the deck is right.
+    : !resolution.trim() ? 'Write your one resolution for the year before you send.'
     : '';
 
   const save = async () => {
@@ -167,12 +172,14 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
           stored in its own table. The gift at the March town hall is decided
           from these, by people — nothing here records whether one was kept,
           and the panel does not pretend otherwise. */}
+      {/* Always on screen while the form is editable -- it is required, so
+          hiding it would hide the reason the button is refusing. */}
       {(!readOnly || resolution) && (
         <div className="rounded-2xl bg-gradient-to-br from-teal-50 to-emerald-50/60 ring-1 ring-teal-200 px-5 py-4">
           <div className="flex items-center justify-between gap-3">
             <label htmlFor="my-resolution" className="text-[14px] font-black text-teal-900">
               Your one resolution for the year ahead
-              {!readOnly && <span className="ml-1.5 text-[12px] font-bold text-teal-700/70">(optional)</span>}
+              {!readOnly && <span className="ml-1.5 text-[12px] font-bold text-rose-600">(required)</span>}
             </label>
             {!readOnly && resolution.length > form.maxResolution - 80 && (
               <span className="text-[11px] font-black tabular-nums text-teal-700/70">
@@ -181,7 +188,8 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
             )}
           </div>
           <p className="mt-0.5 text-[12.5px] text-teal-800/80 leading-relaxed">
-            Personal or professional — it is yours. It is sent once, with your nominations.
+            Personal or professional — it is yours. Everyone taking part writes one, and it is
+            sent once, with your nominations.
           </p>
           {readOnly ? (
             <p className="mt-2.5 text-[13.5px] font-semibold text-teal-900 leading-relaxed italic">“{resolution}”</p>
@@ -189,8 +197,10 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
             <textarea id="my-resolution" value={resolution} rows={2} maxLength={form.maxResolution}
               onChange={e => setResolution(e.target.value)}
               placeholder="e.g. Close every customer complaint the same week it arrives."
-              className="mt-2.5 w-full resize-none rounded-xl bg-white ring-1 ring-teal-300 focus:ring-2 focus:ring-teal-500
-                         px-3.5 py-2.5 text-[13px] leading-relaxed outline-none placeholder:text-slate-400" />
+              className={`mt-2.5 w-full resize-none rounded-xl bg-white ring-1 focus:ring-2 px-3.5 py-2.5
+                          text-[13px] leading-relaxed outline-none placeholder:text-slate-400
+                          ${resolution.trim() ? 'ring-teal-300 focus:ring-teal-500'
+                                              : 'ring-rose-300 focus:ring-rose-400'}`} />
           )}
         </div>
       )}
@@ -272,6 +282,8 @@ export function NominateScreen({ form, onSaved }: { form: Form; onSaved: (f: For
             </div>
           ))}
         </div>
+        {/* Required, so this always renders -- the one-way door lists every
+            word going with it, the resolution included. */}
         {resolution.trim() && (
           <div className="mt-4 rounded-xl bg-teal-50 ring-1 ring-teal-200 px-4 py-3">
             <p className="text-[11px] font-black uppercase tracking-wide text-teal-700">Your resolution</p>

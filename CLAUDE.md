@@ -869,7 +869,15 @@ Up to **ten** colleagues (`form.max`, mirrored not hard-coded), a **reason**
 box on every card, a **resolution** panel below the deck, and the **Sales /
 Head Office / Plant Stars** board on Results beside the value winners.
 
-- The reason and the resolution are **both optional** and both say so. A
+- **The reason is optional; the resolution is required**, and each says
+  which it is. They differ because one is a cost and the other is the
+  point -- a reason is one of ten boxes and refusing a send over a blank one
+  loses nominations, while there is exactly one resolution, it is about the
+  person filling the form, and an optional box at the foot of a long form is
+  one most people scroll past. Nominating is the lever that gets the promise
+  written. The resolution is the **last** item in the `problem` chain, its
+  box rings rose while it is empty, and the server refuses a send without
+  one -- so the page is only saying out loud what the server enforces. A
   locked card shows a reason only if there is one, rather than an empty box.
 - **Both appear in the confirm dialog** before the one-way door. Sending is
   once, so a typo in a sentence about a colleague is as unfixable as a wrong
