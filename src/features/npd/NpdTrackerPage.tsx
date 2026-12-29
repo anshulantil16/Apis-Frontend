@@ -398,7 +398,6 @@ function StageModal({ p, stage: opened, mode, lists, onSaved, onClose }: {
   const editable = p.editStages ?? (p.canUpdate ? PHASES.map((_, i) => i) : []);
   const mayEdit = editable.length > 0;
   const [picked, setPicked] = useState(editable.includes(opened) || !mayEdit ? opened : editable[0]);
-  const [stageSaved, setStageSaved] = useState(0);   // bumps to reset the form after a save
   const stage = mode === 'update' ? picked : opened;
   const { statuses, levels, decides } = lists(stage);
 
@@ -459,7 +458,7 @@ function StageModal({ p, stage: opened, mode, lists, onSaved, onClose }: {
         {mode === 'update' && mayEdit && (
           <div>
             <label className={labelCls}>Stage</label>
-            <select value={picked} onChange={e => { setPicked(Number(e.target.value)); setStageSaved(0); }} className={inputCls}>
+            <select value={picked} onChange={e => { setPicked(Number(e.target.value)); }} className={inputCls}>
               {PHASES.map((x, i) => editable.includes(i) && (
                 <option key={i} value={i}>
                   {i + 1}. {x.label}{p.completedStages.includes(i) ? '  ✓ complete' : i === p.phase && !p.done ? '  · current' : ''}
@@ -505,25 +504,34 @@ function StageModal({ p, stage: opened, mode, lists, onSaved, onClose }: {
           );
         })()}
 
-        {mode === 'update' && mayEdit && (
-          <div>
-            <p className={labelCls}>Stage details</p>
-            {stageSaved > 0 && (
-              <p className="mb-2 flex items-center gap-1.5 text-[12px] font-bold text-emerald-700">
-                <CheckCircle2 className="w-4 h-4" /> Saved — it shows in View details. Add more, or close.
-              </p>
-            )}
-            {/* Just the stage and its details here -- no activity dropdown. */}
-            <AddEntryForm key={`${stage}-${stageSaved}`} label="Stage details"
-              placeholder="e.g. Artwork approved by marketing; printer quote awaited."
-              onCancel={onClose}
-              completeLabel={reached ? undefined : isLast ? 'Mark this stage complete — the product is launched' : 'Mark this stage complete'}
-              onSave={async (n, _st, c) => {
-                onSaved(await addNpdStageNote(p.id, stage, { note: n, complete: c, progress: true }));
-                setStageSaved(k => k + 1);
-              }} />
-          </div>
-        )}
+        {mode === 'update' && (() => {
+          /* Completed stages of this product, in stage order, with their dates. */
+          const done = [...p.completedStages].sort((a, b) => a - b);
+          return (
+            <div className="rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50/70 to-white p-4">
+              <p className={labelCls}>Completed stages · {done.length} of {PHASES.length}</p>
+              {done.length === 0
+                ? <p className="text-[12px] text-slate-500">No stage completed yet.</p>
+                : (
+                  <ol className="space-y-1.5">
+                    {done.map(i => {
+                      const sd = stageDates(p, i);
+                      return (
+                        <li key={i} className="flex items-start gap-2 text-[12px] leading-snug">
+                          <CheckCircle2 className="w-3.5 h-3.5 mt-0.5 shrink-0 text-emerald-600" />
+                          <span className="flex-1 font-bold text-emerald-800">{i + 1}. {PHASES[i].label}</span>
+                          <span className="shrink-0 text-[11px] font-bold text-slate-500 text-right">
+                            {sd.start ? fmtDate(sd.start) : '—'} → {sd.end ? fmtDate(sd.end) : '—'}
+                            {sd.days != null && ` · ${sd.days} day${sd.days === 1 ? '' : 's'}`}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
+            </div>
+          );
+        })()}
         {mode === 'update' && !mayEdit && (
           <p className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-[12px] text-slate-600">
             {p.owner ? `You have view rights only. ${p.owner.name} updates this product.`

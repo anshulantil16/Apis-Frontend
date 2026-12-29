@@ -181,8 +181,8 @@ export function daysSince(iso: string, today = new Date()): number {
 }
 
 /** When a stage started and ended, read off its updates.
- *   start -- the first update written at that stage (Stage 1 falls back to
- *            the product's start date, which is when the brief began);
+ *   start -- Stage 1: the product's start date (from the Add-product form);
+ *            other stages: the first update written at that stage;
  *   end   -- the latest update that completed it; null while open, or for a
  *            stage marked complete with no dated entry (history imported
  *            from the Excel tracker did not record stages);
@@ -191,7 +191,8 @@ export function stageDates(p: NpdProject, stage: number): {
   start: string | null; end: string | null; days: number | null; complete: boolean;
 } {
   const here = p.updates.filter(u => u.phase === stage && u.kind !== 'brief').map(u => u.onDate).sort();
-  const start = here[0] ?? (stage === 0 ? p.startDate : null);
+  // Stage 1 starts on the start date picked in the Add-product form.
+  const start = stage === 0 ? p.startDate : here[0] ?? null;
   const complete = p.completedStages.includes(stage);
   const end = complete
     ? p.updates.filter(u => u.phase === stage && u.completedStage).map(u => u.onDate).sort().pop() ?? null
