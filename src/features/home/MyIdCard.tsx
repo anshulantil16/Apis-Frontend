@@ -12,16 +12,16 @@
    read-only here like My Profile. The person adds the photo, blood group,
    emergency number and (where HRMS has no work number) a mobile.
 
-   There is no signature on the back: we have no image of the issuing
-   authority's signature and must not draw one. The line is left for a
-   signature to be added once People & Culture provide it. */
+   The back carries the issuing authority's real signature
+   (public/signature.png, supplied by the company) - drawn by drawBack(),
+   never imitated in code. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { Camera, Check, Download, IdCard, Loader2, Pencil, Save, Trash2, X } from 'lucide-react';
 
 import { apiFetch } from '../portal/session';
 import { apiBase } from '../../apiBase';
-import { H, W, drawBack, drawFront, loadImage, qrText, type Card } from './idCardDraw';
+import { H, W, drawBack, drawFront, loadImage, loadSignature, qrText, type Card } from './idCardDraw';
 
 const API = `${apiBase()}/api/idcard/me/`;
 
@@ -75,10 +75,10 @@ export function MyIdCard({ onClose }: { onClose: () => void }) {
         loadImage('/logo.png'),
         QRCode.toDataURL(qrText(card), { margin: 1, width: 300, errorCorrectionLevel: 'M' }).catch(() => ''),
       ]);
-      const qr = qrUrl ? await loadImage(qrUrl) : null;
+      const [qr, sig] = await Promise.all([qrUrl ? loadImage(qrUrl) : Promise.resolve(null), loadSignature()]);
       if (!live) return;
       const front = drawFront(card, photo, logo);
-      const back = drawBack(card, qr);
+      const back = drawBack(card, qr, sig);
       canvases.current = { front, back };
       setSides({ front: front.toDataURL('image/png'), back: back.toDataURL('image/png') });
     })();

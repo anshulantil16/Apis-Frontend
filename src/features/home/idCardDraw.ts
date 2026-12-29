@@ -38,6 +38,15 @@ export function loadImage(src: string): Promise<HTMLImageElement | null> {
   });
 }
 
+/* The issuing authority's signature (public/signature.png - the real one,
+   supplied by the company, ink only on transparency). Loaded once and put on
+   EVERY card's back by drawBack(); never draw or imitate one in code. */
+let signatureP: Promise<HTMLImageElement | null> | null = null;
+export function loadSignature() {
+  if (!signatureP) signatureP = loadImage('/signature.png');
+  return signatureP;
+}
+
 /* Text wrapped to `width`, centred or left; returns the y after the last line. */
 function wrap(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, width: number, lh: number, align: CanvasTextAlign = 'left') {
   const words = text.split(' ');
@@ -155,7 +164,7 @@ function drawIcon(ctx: CanvasRenderingContext2D, kind: 'person' | 'drop' | 'cal'
   ctx.restore();
 }
 
-export function drawBack(c: Card, qr: HTMLImageElement | null) {
+export function drawBack(c: Card, qr: HTMLImageElement | null, sig: HTMLImageElement | null = null) {
   const cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
   const ctx = cv.getContext('2d')!;
@@ -187,9 +196,13 @@ export function drawBack(c: Card, qr: HTMLImageElement | null) {
   ctx.fillStyle = INK; ctx.font = `bold 19px ${FONT}`;
   ctx.fillText(OFFICE[0], W / 2, by + 113); ctx.fillText(OFFICE[1], W / 2, by + 138);
 
-  // QR and issuing authority (no signature is drawn - see the header note).
+  // QR and issuing authority, with the signature sitting on the line.
   const qy = by + 172;
   if (qr) ctx.drawImage(qr, 34, qy, 150, 150);
+  if (sig) {
+    const sw = 236; const sh = Math.min(96, (sig.height / sig.width) * sw);
+    ctx.drawImage(sig, 380 + (W - 40 - 380 - sw) / 2, qy + 116 - sh, sw, sh);
+  }
   ctx.strokeStyle = '#64748b'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(380, qy + 110); ctx.lineTo(W - 40, qy + 110); ctx.stroke();
   ctx.fillStyle = INK; ctx.font = `22px ${FONT}`; ctx.textAlign = 'left';

@@ -9,18 +9,19 @@
 import QRCode from 'qrcode';
 
 import { apiFetch } from '../portal/session';
-import { drawBack, drawFront, loadImage, qrText, type Card } from '../home/idCardDraw';
+import { drawBack, drawFront, loadImage, loadSignature, qrText, type Card } from '../home/idCardDraw';
 
 export interface Sides { front: HTMLCanvasElement; back: HTMLCanvasElement }
 
 /* One card, both sides, from a /people/<id>/ answer. */
 export async function renderCard(card: Card, logo: HTMLImageElement | null): Promise<Sides> {
-  const [photo, qrUrl] = await Promise.all([
+  const [photo, qrUrl, sig] = await Promise.all([
     card.photo ? loadImage(card.photo) : Promise.resolve(null),
     QRCode.toDataURL(qrText(card), { margin: 1, width: 300, errorCorrectionLevel: 'M' }).catch(() => ''),
+    loadSignature(),
   ]);
   const qr = qrUrl ? await loadImage(qrUrl) : null;
-  return { front: drawFront(card, photo, logo), back: drawBack(card, qr) };
+  return { front: drawFront(card, photo, logo), back: drawBack(card, qr, sig) };
 }
 
 const PAGE_W = 297, PAGE_H = 210;          // A4 landscape, mm
