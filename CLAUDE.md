@@ -865,29 +865,66 @@ begin another. The row carrying `currentRound` is marked **Live now**.
 The Name field is the one that matters and the dialog says so: it is what
 every employee sees, and empty means the page names no period at all.
 
+### Two steps, and the page has to make the seam visible
+
+UPLIFT Stars is **two activities**, not one form (asked for 29-12-2026):
+nominate colleagues, then decide whether to take a resolution. Separate
+sends, separate winners, separate screens.
+
+- `Stepper` in `ui.tsx` is the seam, in the hero above the values ribbon.
+  Three rung states; **`waiting` is not pressable**, because the server
+  genuinely refuses step 2 until the nominations are in and a button that
+  leads to a refusal is worse than one plainly not ready yet.
+- `ResolutionScreen.tsx` is step 2: waiting -> the yes/no question -> write
+  it -> sent. It is a tab as well as a rung, so somebody can come back
+  without re-reading the nomination deck to get there.
+- `StepTwoDoor` in `NominateScreen.tsx` is the hand-off, shown only once
+  step 1 is sent, and the thank-you modal leads to it with a button. The
+  resolution **left the nomination form entirely** -- as a box at its foot
+  it read as the last field of somebody else's question and hid the fact
+  that it has its own award.
+- `form.resolution` is a **block, not a string**: `eligible` / `answered` /
+  `joined` / `text` / `locked`. `locked` is a submitted promise, never the
+  bare existence of a row -- **a decline can be changed, a promise cannot**,
+  and the screen says so.
+- Results draws `StepHead` 1 and 2 and then `AwardBoard`. Step 1's winners
+  are counted; step 2's is **recorded** by a super admin after the town
+  hall, and the board says that rather than implying a calculation. Not
+  decided yet prints "not decided yet", never an empty board -- which would
+  read as nobody having taken part.
+- **The award is public on an announced round; the promises are not.**
+  Being named IS the announcement and the winner's own words are the
+  reason, so `resolutionStep.awards` arrives for everybody while
+  `resolutionStep.people` is empty off the grant.
+- Setup's `AwardModal` offers **only people who took one** and joins
+  `participation` for the id (the resolution rows carry a code, the endpoint
+  needs an id). It says in as many words that it writes down a decision
+  rather than making one.
+- Taking part counts the two steps on **separate rows** of tiles, and the
+  per-person popup spells out all three states -- "asked and said no" and
+  "never asked" looked identical when only the text was rendered, and the
+  second is the only one worth chasing.
+- Motion is the shared vocabulary from `index.css` only (`animate-aurora`,
+  `animate-glow`, `animate-sparkle`, `animate-pop`, `animate-rise`,
+  `animate-grow-x`, `Confetti`). **Nothing in this feature defines a
+  keyframe**, so `prefers-reduced-motion` in `index.css` keeps switching all
+  of it off from one place.
+
 ### The plan's four, and where each lives
 
 Up to **ten** colleagues (`form.max`, mirrored not hard-coded), a **reason**
 box on every card, a **resolution** panel below the deck, and the **Sales /
 Head Office / Plant Stars** board on Results beside the value winners.
 
-- **The reason is optional; the resolution is required**, and each says
-  which it is. They differ because one is a cost and the other is the
-  point -- a reason is one of ten boxes and refusing a send over a blank one
-  loses nominations, while there is exactly one resolution, it is about the
-  person filling the form, and an optional box at the foot of a long form is
-  one most people scroll past. Nominating is the lever that gets the promise
-  written. The resolution is the **last** item in the `problem` chain, its
-  box rings rose while it is empty, and the server refuses a send without
-  one -- so the page is only saying out loud what the server enforces. A
-  locked card shows a reason only if there is one, rather than an empty box.
-- **Both appear in the confirm dialog** before the one-way door. Sending is
-  once, so a typo in a sentence about a colleague is as unfixable as a wrong
-  name, and the dialog that lists the names lists the words too.
-- The resolution panel sits **apart from the deck**, in its own colour: it
-  is about the person filling the form, not about a colleague. It says the
-  March gift is decided from these and does not pretend the tool tracks
-  whether anybody kept one.
+- The reason stays **optional** and says so; a locked card shows one only if
+  there is one, rather than an empty box. The resolution was briefly a
+  required field on this form and is now step 2 above -- what is optional is
+  entering that step, and inside it a yes needs words.
+- **The reasons appear in the confirm dialog** before the one-way door.
+  Sending is once, so a typo in a sentence about a colleague is as
+  unfixable as a wrong name, and the dialog that lists the names lists the
+  words too. Step 2 has **its own** confirmation, because it is its own
+  send.
 - `ResolutionsPanel` on Results is the whole round's promises, grant-only
   like `by`. It exists because the field was typed, fetched and exported and
   **drawn by nothing** for a release: the only way to read the list the March

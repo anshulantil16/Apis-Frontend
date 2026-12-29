@@ -1,7 +1,15 @@
-/* Nominations - every employee nominates colleagues for the company values.
+/* UPLIFT Stars - every employee nominates colleagues for the company values,
+   and then decides whether to take a resolution of their own.
+
+   **It is TWO activities, not one form**, and this shell is where that is
+   made visible: `Stepper` in the hero carries step 1 (nominate) and step 2
+   (the resolution), each with its own send and its own winner. Step 1's
+   winners are counted from the nominations; step 2's is named by people at
+   the March town hall. Running them as one form made the second look like a
+   field on the first.
 
    Open to everyone signed in (no grant), like Wishes. The rules are the
-   server's (/api/nominations/me/): 2 to 6 colleagues a month, 1 to 4 of the
+   server's (/api/nominations/me/): 2 to 10 colleagues a round, 1 to 4 of the
    8 values each, nobody twice, never yourself. This file is the shell, the
    hero and the tabs; each screen is its own file beside it.
 
@@ -9,23 +17,28 @@
    "Nominations - results" - `canSeeResults` on the form's own answer, never
    inferred here. */
 import { useEffect, useState } from 'react';
-import { Award, Loader2, Settings2, Sparkles, Trophy, UserCheck } from 'lucide-react';
+import { Award, Loader2, Settings2, Sparkles, Target, Trophy, UserCheck } from 'lucide-react';
 
 import { getForm } from './api';
-import type { Form } from './api';
+import type { Form, ResolutionState } from './api';
 import { NominateScreen } from './NominateScreen';
 import { ParticipationScreen } from './ParticipationScreen';
+import { ResolutionScreen } from './ResolutionScreen';
 import { ResultsScreen } from './ResultsScreen';
 import { SetupScreen } from './SetupScreen';
-import { Backdrop, Ribbon, Skeleton } from './ui';
+import { Backdrop, Ribbon, Skeleton, Stepper } from './ui';
+import type { StepState } from './ui';
 
-type Tab = 'mine' | 'results' | 'participation' | 'setup';
+type Tab = 'mine' | 'resolution' | 'results' | 'participation' | 'setup';
 
 /* `shown` reads the server's own three answers and never infers one from
    another. Results is the interesting case: the grant sees it always, and
    everybody else sees it only once the month has been announced. */
 const TABS: { key: Tab; label: string; icon: React.ReactNode; shown: (f: Form) => boolean }[] = [
   { key: 'mine', label: 'My nominations', icon: <Award className="w-3.5 h-3.5" />, shown: () => true },
+  // Step 2 is a tab as well as a step, so somebody can come back to it later
+  // without re-reading the nomination deck to get there.
+  { key: 'resolution', label: 'My resolution', icon: <Target className="w-3.5 h-3.5" />, shown: () => true },
   { key: 'results', label: 'Results', icon: <Trophy className="w-3.5 h-3.5" />,
     shown: f => f.canSeeResults || f.resultsPublic },
   { key: 'participation', label: 'Taking part', icon: <UserCheck className="w-3.5 h-3.5" />,
@@ -73,6 +86,27 @@ export function NominationsPage() {
   const tabs = form ? TABS.filter(t => t.shown(form)) : [];
   const left = form ? daysLeft(form.cycle.closesOn) : null;
 
+  /* The two steps, as the stepper reads them. Step 2 is 'waiting' until the
+     nominations are in, because the server genuinely refuses it until then
+     and a rung that leads to a refusal is worse than one that is plainly
+     not ready yet. Answering 'no' finishes the step as much as writing one
+     does -- they were asked and they decided. */
+  const steps: { key: string; label: string; hint: string; state: StepState }[] = form ? [
+    { key: 'mine', label: 'Nominate colleagues', state: form.locked ? 'done' : 'live',
+      hint: form.locked ? `${form.nominations.length} sent` : `${form.min}–${form.max} colleagues` },
+    { key: 'resolution', label: 'Your resolution',
+      state: !form.resolution.eligible ? 'waiting'
+        : form.resolution.answered ? 'done' : 'live',
+      hint: !form.resolution.eligible ? 'after step one'
+        : form.resolution.locked ? 'sent'
+          : form.resolution.answered ? 'not this year' : 'your choice' },
+  ] : [];
+
+  /* One place the step-2 block is written back, so `me/` and `resolution/`
+     cannot drift apart in the page's head. */
+  const onResolution = (r: ResolutionState) =>
+    setForm(f => (f ? { ...f, resolution: r } : f));
+
   return (
     <div className="relative p-4 sm:p-6 space-y-5 max-w-[1500px] mx-auto">
       <Backdrop />
@@ -105,8 +139,8 @@ export function NominationsPage() {
               UPLIFT Stars{form?.monthLabel ? ` · ${form.monthLabel}` : ''}
             </h1>
             <p className="mt-0.5 text-[13.5px] font-semibold text-amber-900/80">
-              Tell us who lives our values. Pick {form ? `${form.min} to ${form.max}` : '2 to 6'} colleagues
-              and up to {form?.maxValues ?? 4} values for each.
+              Two steps: nominate colleagues who live our values, then take a resolution of your
+              own if you want to.
               {left !== null && (
                 <span className="ml-1.5 inline-block rounded-full bg-white/70 ring-1 ring-amber-300 px-2 py-0.5
                                  text-[11.5px] font-black text-amber-800">
@@ -130,7 +164,15 @@ export function NominationsPage() {
           )}
         </div>
 
-        {form && <div className="relative mt-5"><Ribbon values={form.values} /></div>}
+        {/* The two steps, before the values ribbon: what somebody has to do
+            comes above what they are choosing between. */}
+        {form && (
+          <div className="relative mt-5 rounded-2xl bg-white/50 ring-1 ring-amber-200/70 px-2 py-1.5 backdrop-blur-sm">
+            <Stepper steps={steps} onGo={k => setTab(k as Tab)} />
+          </div>
+        )}
+
+        {form && <div className="relative mt-4"><Ribbon values={form.values} /></div>}
       </div>
 
       {error && <p className="rounded-xl bg-rose-50 ring-1 ring-rose-200 px-4 py-3 text-sm font-semibold text-rose-700">{error}</p>}
@@ -143,7 +185,12 @@ export function NominationsPage() {
         </>
       )}
 
-      {form && tab === 'mine' && <NominateScreen form={form} onSaved={setForm} />}
+      {form && tab === 'mine' && (
+        <NominateScreen form={form} onSaved={setForm} onStepTwo={() => setTab('resolution')} />
+      )}
+      {form && tab === 'resolution' && (
+        <ResolutionScreen form={form} onSaved={onResolution} onBack={() => setTab('mine')} />
+      )}
       {form && tab === 'results' && (form.canSeeResults || form.resultsPublic) && <ResultsScreen month={form.month} />}
       {form && tab === 'participation' && form.canSeeResults && <ParticipationScreen month={form.month} values={form.values} canManage={form.canManage} />}
       {form && tab === 'setup' && form.canManage && <SetupScreen />}

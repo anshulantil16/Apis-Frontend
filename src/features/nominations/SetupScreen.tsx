@@ -8,12 +8,16 @@
    to announce is a mistake about which month. */
 import { useCallback, useEffect, useState } from 'react';
 import {
-  CalendarClock, Check, Loader2, Lock, Megaphone, Pencil, Plus, Trash2, TriangleAlert, Users,
+  CalendarClock, Check, Loader2, Lock, Megaphone, Pencil, Plus, Target, Trash2,
+  TriangleAlert, Undo2, Users,
 } from 'lucide-react';
 
-import { announceMonth, getCycles, inPeriod, periodOr, resetCycle, saveCycle } from './api';
-import type { CycleRow } from './api';
-import { Modal, Skeleton } from './ui';
+import {
+  announceMonth, awardResolution, getCycles, getParticipation, getResults, inPeriod,
+  periodOr, removeAward, resetCycle, saveCycle,
+} from './api';
+import type { CycleRow, ResolutionRow, ResolutionStepData } from './api';
+import { Avatar, Modal, Skeleton } from './ui';
 
 const day = (s: string | null) =>
   (s ? new Date(`${s}T00:00:00`).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '');
@@ -32,6 +36,11 @@ export function SetupScreen() {
   const [error, setError] = useState('');
   const [editing, setEditing] = useState<CycleRow | null>(null);
   const [asking, setAsking] = useState<CycleRow | null>(null);
+  /* Step 2's winner, recorded after the town hall. A separate dialog from
+     Announce because it is a separate activity -- and unlike reset/clear it
+     is allowed on an announced round, since March is months after the
+     counts went out. */
+  const [awarding, setAwarding] = useState<CycleRow | null>(null);
   const [wiping, setWiping] = useState<CycleRow | null>(null);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
@@ -167,6 +176,12 @@ export function SetupScreen() {
                            text-[12px] font-black text-rose-700 hover:bg-rose-50 disabled:opacity-40">
                 <Trash2 className="w-3.5 h-3.5" />Reset
               </button>
+              <button type="button" onClick={() => setAwarding(c)} disabled={busy}
+                title="Record who the town hall chose for the resolution gift"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white ring-1 ring-teal-300 px-3 py-1.5
+                           text-[12px] font-black text-teal-700 hover:bg-teal-50 disabled:opacity-40">
+                <Target className="w-3.5 h-3.5" />Resolution award
+              </button>
               <button type="button" onClick={() => setAsking(c)} disabled={busy}
                 className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-[12px] font-black disabled:opacity-50
                             ${c.announced ? 'bg-white ring-1 ring-slate-300 text-slate-700 hover:bg-slate-50'
@@ -190,6 +205,12 @@ export function SetupScreen() {
           </div>
         ))}
       </div>
+
+      {awarding && (
+        <AwardModal row={awarding} onClose={() => setAwarding(null)}
+          onDone={msg => { setNote(msg); setAwarding(null); }}
+          onError={setError} />
+      )}
 
       <Modal open={!!wiping} onClose={() => { setWiping(null); setTyped(''); }}
         title={`Reset ${periodOr(wiping?.monthLabel, 'this round')}?`}
@@ -383,6 +404,194 @@ function DatesModal({ row, onClose, onSaved, onError }: {
           The last date is inclusive — somebody can still nominate on it. After it the server refuses,
           whatever the page in front of them says.
         </p>
+      </div>
+    </Modal>
+  );
+}
+
+/* ── Step 2's winner ──────────────────────────────────────────────────────
+ * Recording what the town hall decided, which is the only mechanism that
+ * can exist here: step 1's winners are counted from the nominations, and
+ * **nothing in the data can rank one colleague's personal promise above
+ * another's**. So this dialog is a minute, not a calculation — pick the
+ * person, say why if you want to, and the row keeps who recorded it.
+ *
+ * The list offered is **only people who took a resolution in that round**,
+ * fetched from the results payload. Awarding somebody who took none would
+ * publish a winner with no promise under their name, which is the one thing
+ * the board exists to show — the server refuses it too.
+ *
+ * Several winners are allowed; a town hall can easily name two.
+ */
+function AwardModal({ row, onClose, onDone, onError }: {
+  row: CycleRow; onClose: () => void;
+  onDone: (note: string) => void; onError: (e: string) => void;
+}) {
+  const [step, setStep] = useState<ResolutionStepData | null>(null);
+  const [took, setTook] = useState<(ResolutionRow & { id?: number })[]>([]);
+  const [people, setPeople] = useState<Record<string, number>>({});
+  const [pick, setPick] = useState<number | null>(null);
+  const [why, setWhy] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [q, setQ] = useState('');
+
+  useEffect(() => {
+    let live = true;
+    /* The results payload already carries both halves -- who took one and
+       who has been awarded -- so this is one call, not two. */
+    Promise.all([getResults(row.month), getParticipation(row.month)])
+      .then(([res, part]) => {
+        if (!live) return;
+        setStep(res.resolutionStep);
+        setTook(res.resolutionStep.people);
+        /* The resolution rows carry a code, not an id, and the award
+           endpoint needs an id. Participation is the one payload with both,
+           so it is the join -- rather than widening the results payload for
+           a dialog only a superadmin opens. */
+        const byCode: Record<string, number> = {};
+        for (const p of part.people) if (p.employeeCode) byCode[p.employeeCode] = p.id;
+        setPeople(byCode);
+      })
+      .catch(e => { if (live) onError(e instanceof Error ? e.message : 'Could not load the resolutions.'); });
+    return () => { live = false; };
+  }, [row.month, onError]);
+
+  const awarded = new Set((step?.awards ?? []).map(a => a.employeeCode));
+  const shown = took.filter(r => {
+    const t = q.trim().toLowerCase();
+    return !t || r.name.toLowerCase().includes(t) || (r.employeeCode || '').toLowerCase().includes(t);
+  });
+
+  const give = async () => {
+    if (pick === null) return;
+    setBusy(true);
+    try {
+      const next = await awardResolution(row.month, pick, why.trim());
+      setStep(next);
+      onDone(`Resolution award recorded${inPeriod(periodOr(row.title, row.month))}.`);
+    } catch (e) {
+      onError(e instanceof Error ? e.message : 'Could not record the award.');
+    } finally { setBusy(false); }
+  };
+
+  const take = async (code: string) => {
+    const id = people[code];
+    if (!id) return;
+    setBusy(true);
+    try {
+      setStep(await removeAward(row.month, id));
+    } catch (e) {
+      onError(e instanceof Error ? e.message : 'Could not take back the award.');
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <Modal open onClose={onClose} wide
+      title="The resolution award"
+      art={<span className="w-12 h-12 rounded-2xl bg-gradient-to-br from-teal-400 to-emerald-500 text-white
+                            flex items-center justify-center shadow-lg"><Target className="w-6 h-6" /></span>}
+      subtitle={`Step two${inPeriod(periodOr(row.title, row.month))}.`}
+      footer={
+        <div className="flex flex-wrap gap-2 justify-end">
+          <button type="button" onClick={onClose}
+            className="rounded-xl bg-white ring-1 ring-slate-300 px-4 py-2 text-[13px] font-black text-slate-700">
+            Close
+          </button>
+          <button type="button" onClick={() => void give()} disabled={busy || pick === null}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500
+                       px-5 py-2 text-[13px] font-black text-white disabled:opacity-50">
+            {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+            Record the award
+          </button>
+        </div>
+      }>
+      <p className="rounded-xl bg-teal-50 ring-1 ring-teal-200 px-4 py-3 text-[12.5px] text-teal-900 leading-relaxed">
+        <span className="font-black">This writes down a decision; it does not make one.</span> Nothing
+        in UPLIFT Stars ranks resolutions — the gift is chosen by people at the town hall, and your
+        name is kept on the record as the person who entered it. It can be taken back.
+      </p>
+
+      {step && step.awards.length > 0 && (
+        <div className="mt-4">
+          <p className="text-[11px] font-black uppercase tracking-wide text-teal-700">Already recorded</p>
+          <div className="mt-2 space-y-2">
+            {step.awards.map(a => (
+              <div key={a.employeeCode} className="rounded-xl bg-teal-50 ring-1 ring-teal-200 px-3.5 py-2.5 flex items-center gap-3">
+                <Avatar name={a.name} seed={a.employeeCode} size="md" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13px] font-black text-teal-900 truncate">{a.name}</p>
+                  <p className="text-[11.5px] text-teal-800/70 truncate italic">“{a.text}”</p>
+                  {a.decidedBy && <p className="text-[11px] text-teal-700/70">Recorded by {a.decidedBy}</p>}
+                </div>
+                <button type="button" onClick={() => void take(a.employeeCode)} disabled={busy}
+                  className="inline-flex items-center gap-1 rounded-lg bg-white ring-1 ring-rose-300 px-2.5 py-1.5
+                             text-[11.5px] font-black text-rose-700 hover:bg-rose-50 disabled:opacity-40">
+                  <Undo2 className="w-3.5 h-3.5" />Take back
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="mt-4">
+        <p className="text-[11px] font-black uppercase tracking-wide text-slate-500">
+          Who took a resolution {took.length > 0 && <span className="tabular-nums">· {took.length}</span>}
+        </p>
+        {!step ? (
+          <p className="mt-2 flex items-center gap-2 text-[12.5px] text-slate-500">
+            <Loader2 className="w-4 h-4 animate-spin text-teal-500" />Reading the resolutions…
+          </p>
+        ) : took.length === 0 ? (
+          <p className="mt-2 rounded-xl bg-slate-50 ring-1 ring-slate-200 px-4 py-3 text-[12.5px] text-slate-500">
+            Nobody took a resolution in this round, so there is nothing to award.
+          </p>
+        ) : (
+          <>
+            <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search a name or code"
+              className="mt-2 w-full rounded-xl bg-white ring-1 ring-slate-300 focus:ring-2 focus:ring-teal-500
+                         px-3.5 py-2 text-[13px] outline-none placeholder:text-slate-400" />
+            <div className="mt-2 max-h-[18rem] overflow-y-auto divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
+              {shown.map(r => {
+                const id = people[r.employeeCode];
+                const on = pick === id;
+                const has = awarded.has(r.employeeCode);
+                return (
+                  <button key={r.employeeCode} type="button" disabled={!id || has}
+                    onClick={() => setPick(id ?? null)}
+                    className={`w-full text-left px-3.5 py-2.5 flex items-start gap-3 transition-colors
+                                ${on ? 'bg-teal-50' : has ? 'opacity-50' : 'hover:bg-slate-50'}`}>
+                    <Avatar name={r.name} seed={r.employeeCode} size="md" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[13px] font-black text-slate-900 truncate">
+                        {r.name}
+                        {has && <span className="ml-2 text-[11px] font-bold text-teal-600">already awarded</span>}
+                        {!id && <span className="ml-2 text-[11px] font-bold text-slate-400">not on the directory</span>}
+                      </span>
+                      <span className="block text-[11px] text-slate-500 truncate">
+                        {[r.employeeCode, r.department].filter(Boolean).join(' · ')}
+                      </span>
+                      <span className="block mt-0.5 text-[12px] text-slate-600 leading-relaxed italic">“{r.text}”</span>
+                    </span>
+                    {on && <Check className="w-4 h-4 text-teal-600 flex-shrink-0 mt-1" />}
+                  </button>
+                );
+              })}
+              {shown.length === 0 && (
+                <p className="px-3.5 py-3 text-[12.5px] text-slate-400">Nobody matches “{q}”.</p>
+              )}
+            </div>
+
+            <label htmlFor="award-why" className="mt-3 block text-[12px] font-black text-slate-700">
+              Why, in your words <span className="font-bold text-slate-400">(optional)</span>
+            </label>
+            <textarea id="award-why" value={why} rows={2} maxLength={500}
+              onChange={e => setWhy(e.target.value)}
+              placeholder="e.g. Kept it every single week and brought three others along."
+              className="mt-1 w-full resize-none rounded-xl bg-white ring-1 ring-slate-300 focus:ring-2 focus:ring-teal-500
+                         px-3.5 py-2.5 text-[13px] leading-relaxed outline-none placeholder:text-slate-400" />
+          </>
+        )}
       </div>
     </Modal>
   );

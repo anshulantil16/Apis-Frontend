@@ -11,10 +11,14 @@
    `data.withBy` is the discriminator and it is the server's: it is true only
    where the `by` lists were sent, which is exactly the grant. */
 import { useCallback, useEffect, useState } from 'react';
-import { Crown, Download, Loader2, Lock, Medal, Megaphone, Star, Trophy } from 'lucide-react';
+import {
+  Crown, Download, Loader2, Lock, Medal, Megaphone, Star, Target, Trophy,
+} from 'lucide-react';
 
 import { downloadResults, getResults, inPeriod } from './api';
-import type { ResolutionRow, ResultData, ResultRow, Star as StarRow, Winner } from './api';
+import type {
+  ResolutionAwardRow, ResolutionRow, ResultData, ResultRow, Star as StarRow, Winner,
+} from './api';
 import { artFor, Avatar, Badge, Counter, Modal, Skeleton, Tile, ValueIcon } from './ui';
 
 export function ResultsScreen({ month: thisMonth }: { month: string }) {
@@ -86,9 +90,26 @@ export function ResultsScreen({ month: thisMonth }: { month: string }) {
       {data && !!data.rows.length && (
         <>
           {/* Everybody sees this, and for most people it is the whole page. */}
+          {/* ── Step 1 ─────────────────────────────────────────────────
+              Counted from the nominations: most nominated overall, most in
+              each office, most for each value. Labelled as step one because
+              step two's award sits below it and is decided a completely
+              different way -- an unlabelled pair would read as one board. */}
+          <StepHead n={1} title="Nominated by your colleagues"
+            note="Counted from every nomination sent. A tie is shown as a tie, never broken here." />
           <Champion rows={data.rows} monthLabel={data.monthLabel} />
           <StarsBoard stars={data.stars} />
           <WinnersBoard winners={data.winners} />
+
+          {/* ── Step 2 ───────────────────────────────────────────────────
+              The award is public on an announced round even though the
+              promises are not: being named a winner IS the announcement,
+              and their own words are the reason. */}
+          <StepHead n={2} title="The resolution award" tone="teal"
+            note="A separate activity, decided by people at the March town hall — nothing here ranks one promise above another." />
+          <AwardBoard awards={data.resolutionStep.awards}
+            decided={data.resolutionStep.decided}
+            took={data.resolutionStep.counts.took} />
 
           {/* Only the grant. Running the activity is a different job from
               finding out who won, and the second one does not need a chart. */}
@@ -154,7 +175,8 @@ export function ResultsScreen({ month: thisMonth }: { month: string }) {
                 </div>
               </div>
 
-              <ResolutionsPanel rows={data.resolutions} />
+              <ResolutionsPanel rows={data.resolutionStep.people}
+                declined={data.resolutionStep.counts.declined} />
             </>
           )}
 
@@ -343,6 +365,94 @@ function StarsBoard({ stars }: { stars: StarRow[] }) {
   );
 }
 
+/* Which of the two activities a board belongs to.
+
+   The screen carries two sets of winners decided two different ways and
+   nothing on it said so: the Stars and the value winners are counted, the
+   resolution award is a decision somebody wrote down. Side by side without
+   a label they read as one board with an odd extra card on the end. */
+function StepHead({ n, title, note, tone = 'amber' }: {
+  n: number; title: string; note: string; tone?: 'amber' | 'teal';
+}) {
+  const teal = tone === 'teal';
+  return (
+    <div className="flex items-start gap-3 pt-2">
+      <span className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 text-white
+                        text-[12.5px] font-black shadow-md
+                        ${teal ? 'bg-gradient-to-br from-teal-400 to-emerald-500 shadow-emerald-500/25'
+                          : 'bg-gradient-to-br from-amber-400 to-orange-500 shadow-orange-500/25'}`}>
+        {n}
+      </span>
+      <div className="min-w-0">
+        <p className="text-[15px] font-black text-slate-900 leading-tight">{title}</p>
+        <p className="text-[12px] text-slate-500 leading-relaxed">{note}</p>
+      </div>
+    </div>
+  );
+}
+
+/* Step 2's winner.
+
+   **Recorded, never computed**, and the board says so out loud: no figure
+   in the data can rank one colleague's personal promise above another's,
+   so this is whatever the town hall decided, with the person who wrote it
+   down named on the card. An empty board says "not decided yet" rather
+   than drawing nothing, which would read as nobody having taken part. */
+function AwardBoard({ awards, decided, took }: {
+  awards: ResolutionAwardRow[]; decided: boolean; took: number;
+}) {
+  if (!decided) {
+    return (
+      <div className="rounded-2xl bg-gradient-to-br from-teal-50 to-emerald-50/60 ring-1 ring-teal-200 px-5 py-5
+                      flex items-start gap-3 animate-rise">
+        <Target className="w-6 h-6 text-teal-600 flex-shrink-0 mt-0.5" />
+        <div>
+          <p className="text-[14.5px] font-black text-teal-900">Not decided yet.</p>
+          <p className="mt-0.5 text-[12.5px] text-teal-800/80 leading-relaxed">
+            {took === 0
+              ? 'Nobody has taken a resolution in this round so far.'
+              : `${took} ${took === 1 ? 'colleague has' : 'colleagues have'} taken a resolution. The gift is
+                 decided at the March town hall and recorded here afterwards.`}
+          </p>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 stagger">
+      {awards.map(a => (
+        <div key={a.employeeCode + a.name}
+          className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-teal-50 via-emerald-50/70 to-cyan-50
+                     ring-1 ring-teal-200 px-5 py-5 animate-pop">
+          <span aria-hidden className="absolute -right-10 -top-12 w-40 h-40 rounded-full bg-teal-200/40 blur-2xl animate-aurora" />
+          <div className="relative flex items-center gap-3.5">
+            <Avatar name={a.name} seed={a.employeeCode} size="lg" ring />
+            <div className="min-w-0">
+              <p className="text-[11px] font-black uppercase tracking-[0.16em] text-teal-700/80">Resolution award</p>
+              <p className="text-[17px] font-black text-teal-900 leading-tight truncate">{a.name}</p>
+              <p className="text-[11.5px] text-teal-800/70 truncate">
+                {[a.employeeCode, a.department].filter(Boolean).join(' · ')}
+              </p>
+            </div>
+          </div>
+          {a.text && (
+            <p className="relative mt-3.5 rounded-xl bg-white/80 ring-1 ring-teal-200 px-4 py-3
+                          text-[13.5px] font-semibold text-teal-900 leading-relaxed italic">
+              “{a.text}”
+            </p>
+          )}
+          {a.note && <p className="relative mt-2 text-[12.5px] text-teal-900/80 leading-relaxed">{a.note}</p>}
+          {a.decidedBy && (
+            <p className="relative mt-2.5 text-[11px] font-semibold text-teal-700/70">
+              Recorded by {a.decidedBy}
+            </p>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /* Everybody's promise for the year ahead.
 
    It was reaching the browser and going nowhere: the server sends it to the
@@ -351,17 +461,17 @@ function StarsBoard({ stars }: { stars: StarRow[] }) {
    decided from was to download the workbook. It is grant-only for the same
    reason `by` is: a resolution is a personal promise, not part of what gets
    announced, and the server drops it from an employee's payload. */
-function ResolutionsPanel({ rows }: { rows: ResolutionRow[] }) {
+function ResolutionsPanel({ rows, declined }: { rows: ResolutionRow[]; declined: number }) {
   return (
     <div className="rounded-2xl bg-white ring-1 ring-slate-200 overflow-hidden">
       <div className="px-5 py-3.5 border-b border-slate-100">
         <p className="text-[14px] font-black text-slate-900">
-          Resolutions for the year ahead
+          Step two · every resolution
           {rows.length > 0 && <span className="ml-2 text-[12px] font-bold text-slate-400 tabular-nums">{rows.length}</span>}
         </p>
         <p className="text-[11.5px] text-slate-500 leading-relaxed">
-          Everyone taking part writes one. The surprise gift at the March town hall is decided from
-          this list, by people — nothing here records whether one was kept.
+          The list the town hall chooses from{declined > 0 ? `. ${declined} ${declined === 1 ? 'colleague was' : 'colleagues were'} asked and chose not to take one` : ''} —
+          nothing here records whether anybody kept theirs.
         </p>
       </div>
       {rows.length === 0 ? (

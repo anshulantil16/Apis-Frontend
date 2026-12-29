@@ -12,7 +12,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Flame, GraduationCap, Heart, Lightbulb, Rocket, ShieldCheck, Target, Users, X,
+  Check, Flame, GraduationCap, Heart, Lightbulb, Rocket, ShieldCheck, Target, Users, X,
 } from 'lucide-react';
 
 import type { Value } from './api';
@@ -335,5 +335,72 @@ export function Ring({ done, need, max }: { done: number; need: number; max: num
         <span className="block text-[9.5px] font-black uppercase tracking-wide text-slate-400">of {max}</span>
       </span>
     </span>
+  );
+}
+
+/* ── The two steps ────────────────────────────────────────────────────────
+   UPLIFT Stars is two activities, not one form: nominate colleagues, then
+   decide whether to take a resolution. They have separate sends and
+   separate winners, so the page has to make the separation visible before
+   somebody reaches the second one and reads it as a leftover field.
+
+   `Stepper` is that: two rungs with a rail between them that fills as they
+   are finished. The rail is `animate-grow-x`, the live rung carries
+   `animate-glow` and the finished one a tick -- all three already in
+   `index.css`, where `prefers-reduced-motion` switches every one of them
+   off. Nothing here defines a keyframe of its own, which is the rule for
+   this whole feature.
+
+   `state` per rung: 'done' | 'live' | 'waiting'. A waiting rung is drawn
+   plainly and is not pressable -- step 2 genuinely cannot be reached until
+   step 1 is sent, and a button that refuses is worse than no button. */
+export type StepState = 'done' | 'live' | 'waiting';
+
+export function Stepper({ steps, onGo }: {
+  steps: { key: string; label: string; hint: string; state: StepState }[];
+  onGo?: (key: string) => void;
+}) {
+  return (
+    <ol className="relative flex flex-wrap items-stretch gap-2 sm:gap-0">
+      {steps.map((s, i) => {
+        const live = s.state === 'live';
+        const done = s.state === 'done';
+        const go = onGo && s.state !== 'waiting' ? () => onGo(s.key) : undefined;
+        return (
+          <li key={s.key} className="flex items-center min-w-0">
+            {i > 0 && (
+              <span aria-hidden className="hidden sm:block relative mx-2 h-[3px] w-10 rounded-full bg-amber-200/70 overflow-hidden">
+                {(done || live) && (
+                  <span className="block h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500 animate-grow-x" />
+                )}
+              </span>
+            )}
+            <button type="button" onClick={go} disabled={!go}
+              aria-current={live ? 'step' : undefined}
+              className={`group flex items-center gap-2.5 rounded-2xl px-3 py-2 text-left transition-all
+                          ${go ? 'hover:bg-white/80 cursor-pointer' : 'cursor-default'}
+                          ${live ? 'bg-white/80 ring-1 ring-amber-300 shadow-sm' : ''}`}>
+              <span className={`relative w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0
+                                text-[12.5px] font-black transition-all
+                                ${done ? 'bg-gradient-to-br from-teal-400 to-emerald-500 text-white shadow-md shadow-emerald-500/25'
+                                  : live ? 'bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-md shadow-orange-500/30 animate-glow'
+                                    : 'bg-white ring-1 ring-slate-200 text-slate-400'}`}>
+                {done ? <Check className="w-4 h-4" /> : i + 1}
+              </span>
+              <span className="min-w-0">
+                <span className={`block text-[12.5px] font-black leading-tight truncate
+                                  ${s.state === 'waiting' ? 'text-slate-400' : 'text-amber-900'}`}>
+                  {s.label}
+                </span>
+                <span className={`block text-[11px] leading-tight truncate
+                                  ${s.state === 'waiting' ? 'text-slate-400' : 'text-amber-800/70'}`}>
+                  {s.hint}
+                </span>
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

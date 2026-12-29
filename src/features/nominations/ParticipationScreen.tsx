@@ -133,13 +133,28 @@ export function ParticipationScreen({ month: thisMonth, values, canManage }: {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 stagger">
+          {/* Step 1 and step 2 are counted on separate rows, because they
+              are separate activities and one row of mixed tiles invited the
+              reading that a missing resolution is a missing submission. */}
+          <p className="pt-1 text-[11px] font-black uppercase tracking-[0.16em] text-slate-400">Step one · nominations</p>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 stagger">
             <Tile label="Have submitted" value={data.counts.nominated} tone="teal" />
             <Tile label="Not submitted yet" value={data.counts.yetToNominate} tone="amber" />
-            <Tile label="Took a resolution" value={data.counts.resolutions} tone="teal"
-              hint="Optional, so this is lower than the submissions" />
             <Tile label="Cannot sign in" value={data.counts.noEmail} tone="rose"
               hint="No email address in HRMS" />
+          </div>
+
+          {/* Three states, not two. "Yet to answer" is the useful one: those
+              are people who finished step 1 and have not been asked, or have
+              not decided -- which is a nudge, where a decline is settled. */}
+          <p className="pt-1 text-[11px] font-black uppercase tracking-[0.16em] text-slate-400">Step two · resolutions</p>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 stagger">
+            <Tile label="Took one" value={data.counts.resolutions} tone="teal"
+              hint="The list the town hall chooses from" />
+            <Tile label="Chose not to" value={data.counts.resolutionDeclined} tone="violet"
+              hint="Asked and decided — their nominations still count" />
+            <Tile label="Yet to answer" value={Math.max(0, data.counts.nominated - data.counts.resolutionAnswered)}
+              tone="amber" hint="Submitted step one, not yet answered step two" />
           </div>
 
           {data.counts.noEmail > 0 && (
@@ -300,16 +315,29 @@ export function ParticipationScreen({ month: thisMonth, values, canManage }: {
                 </div>
               ))}
             </div>
-            {open.resolution && (
-              <div className="mt-4 rounded-xl bg-teal-50 ring-1 ring-teal-200 px-4 py-3">
-                <p className="text-[11px] font-black uppercase tracking-wide text-teal-700">
-                  Their resolution for the year ahead
-                </p>
+            {/* Step 2, as its own block with all three answers spelled out.
+                Rendering only the text made "asked and said no" look exactly
+                like "never asked", and the second is the only one worth
+                chasing. */}
+            <div className={`mt-4 rounded-xl px-4 py-3 ring-1
+                             ${open.resolution ? 'bg-teal-50 ring-teal-200'
+                               : 'bg-slate-50 ring-slate-200'}`}>
+              <p className={`text-[11px] font-black uppercase tracking-wide
+                             ${open.resolution ? 'text-teal-700' : 'text-slate-500'}`}>
+                Step two · their resolution
+              </p>
+              {open.resolution ? (
                 <p className="mt-1 text-[13px] font-semibold text-teal-900 leading-relaxed italic">
                   “{open.resolution}”
                 </p>
-              </div>
-            )}
+              ) : (
+                <p className="mt-1 text-[12.5px] text-slate-500 leading-relaxed">
+                  {open.resolutionAnswered
+                    ? 'Asked, and chose not to take one this year. Their nominations still count.'
+                    : 'Has not answered the resolution question yet.'}
+                </p>
+              )}
+            </div>
           </>
         )}
       </Modal>
