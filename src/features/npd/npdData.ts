@@ -96,14 +96,19 @@ export const uploadNpdAttachment = (id: number, stage: number, file: File, updat
 export const deleteNpdAttachment = (id: number, fileId: number) =>
   call<NpdProject>(`/products/${id}/files/${fileId}/`, { method: 'DELETE' });
 
-/** Fetch an attachment with the session token and save it under its own name. */
-export async function downloadNpdAttachment(id: number, a: NpdAttachment) {
+/** An attachment's bytes, fetched with the session token. */
+export async function fetchNpdAttachment(id: number, a: NpdAttachment): Promise<Blob> {
   const r = await apiFetch(`${NPD_API}/products/${id}/files/${a.id}/`);
   if (!r.ok) {
     const d = await r.json().catch(() => ({}));
-    throw new Error(d.error || 'Could not download the file.');
+    throw new Error(d.error || 'Could not open the file.');
   }
-  const url = URL.createObjectURL(await r.blob());
+  return r.blob();
+}
+
+/** Fetch an attachment and save it under its own name. */
+export async function downloadNpdAttachment(id: number, a: NpdAttachment) {
+  const url = URL.createObjectURL(await fetchNpdAttachment(id, a));
   const link = document.createElement('a');
   link.href = url; link.download = a.name;
   document.body.appendChild(link); link.click(); link.remove();

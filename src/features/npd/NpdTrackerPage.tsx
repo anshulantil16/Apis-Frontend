@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import {
   PHASES, addNpdBrief, addNpdProduct, addNpdStageNote, daysSince, fmtDate, latestUpdate, stageDates, listNpd,
-  ATTACH_ACCEPT, uploadNpdAttachment, deleteNpdAttachment, downloadNpdAttachment,
+  ATTACH_ACCEPT, uploadNpdAttachment, deleteNpdAttachment, downloadNpdAttachment, fetchNpdAttachment,
   searchNpdPeople, setNpdOwner, setNpdRemoved, setNpdHalt, setNpdAccess, removeNpdAccess, resetNpd, searchNpdEmployees, type NpdEmployee, addNpdManager, removeNpdManager, type NpdPerson, type NpdProject, type NpdAccessRow, type NpdAttachment, type NpdUpdate as NpdUpdateRow,
 } from './npdData';
 import { downloadNpdExcel } from './npdExcel';
@@ -243,6 +243,7 @@ function EntryList({ rows, empty, all, files }: { rows: NpdUpdateRow[]; empty: s
 /** An update's own files, in a column on the right of its card. */
 function UpdateFiles({ p, files, onSaved }: { p: NpdProject; files: NpdAttachment[]; onSaved: (p: NpdProject) => void }) {
   const [err, setErr] = useState('');
+  const [viewing, setViewing] = useState<NpdAttachment | null>(null);
   const open = async (a: NpdAttachment) => {
     setErr('');
     try { await downloadNpdAttachment(p.id, a); } catch (e) { setErr((e as Error).message); }
@@ -262,10 +263,12 @@ function UpdateFiles({ p, files, onSaved }: { p: NpdProject; files: NpdAttachmen
           {/\.(jpe?g|png)$/i.test(a.name)
             ? <ImageIcon className="w-3.5 h-3.5 shrink-0 text-sky-600" />
             : <FileText className="w-3.5 h-3.5 shrink-0 text-orange-600" />}
-          <button type="button" onClick={() => open(a)} title={`Download ${a.name} (${fmtSize(a.size)})`}
+          <button type="button" onClick={() => setViewing(a)} title={`Open ${a.name} (${fmtSize(a.size)})`}
             className="flex-1 min-w-0 truncate text-left text-[11px] font-bold text-slate-700 hover:text-orange-600">
             {a.name}
           </button>
+          <button type="button" onClick={() => open(a)} title="Download"
+            className="p-0.5 rounded text-slate-400 hover:text-orange-600"><Download className="w-3 h-3" /></button>
           {a.canDelete && (
             <button type="button" onClick={() => remove(a)} title="Remove"
               className="p-0.5 rounded text-slate-400 hover:text-rose-600"><Trash2 className="w-3 h-3" /></button>
@@ -273,7 +276,70 @@ function UpdateFiles({ p, files, onSaved }: { p: NpdProject; files: NpdAttachmen
         </div>
       ))}
       {err && <p className="text-[10.5px] font-bold text-rose-600">{err}</p>}
+      {viewing && <AttachmentPreview p={p} a={viewing} onClose={() => setViewing(null)} />}
     </div>
+  );
+}
+
+/** A file opened in a popup: pictures and PDFs are shown, a deck can only be
+ *  downloaded (browsers cannot draw .pptx). Download is its own button. */
+function AttachmentPreview({ p, a, onClose }: { p: NpdProject; a: NpdAttachment; onClose: () => void }) {
+  const [url, setUrl] = useState('');
+  const [err, setErr] = useState('');
+  const kind = /\.(jpe?g|png)$/i.test(a.name) ? 'image' : /\.pdf$/i.test(a.name) ? 'pdf' : 'other';
+  useEffect(() => {
+    if (kind === 'other') return;
+    let made = '';
+    let live = true;
+    fetchNpdAttachment(p.id, a)
+      .then(b => {
+        // Typed by extension, so the browser draws it rather than saving it.
+        made = URL.createObjectURL(new Blob([b], { type: kind === 'pdf' ? 'application/pdf' : b.type }));
+        if (live) setUrl(made); else URL.revokeObjectURL(made);
+      })
+      .catch((e: Error) => { if (live) setErr(e.message); });
+    return () => { live = false; if (made) URL.revokeObjectURL(made); };
+  }, [p.id, a, kind]);
+  // Escape closes this popup only, not the stage popup underneath.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); onClose(); } };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [onClose]);
+  const download = () => downloadNpdAttachment(p.id, a).catch((e: Error) => setErr(e.message));
+  return createPortal(
+    <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
+      onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="w-full max-w-4xl h-[85vh] flex flex-col rounded-3xl bg-white shadow-2xl overflow-hidden">
+        <div className="flex items-center gap-3 bg-gradient-to-br from-amber-400 to-orange-500 px-5 py-3.5 text-white">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[15px] font-black">{a.name}</p>
+            <p className="text-[11.5px] text-white/90">{fmtSize(a.size)} · {a.by || '—'} · {fmtDate(a.onDate)}</p>
+          </div>
+          <button type="button" onClick={download} title="Download"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-white/25 hover:bg-white/40 ring-1 ring-white/30 px-3 py-1.5 text-[12px] font-black">
+            <Download className="w-4 h-4" /> Download
+          </button>
+          <button type="button" onClick={onClose} title="Close" aria-label="Close"
+            className="w-8 h-8 rounded-lg bg-white/25 hover:bg-white/40 ring-1 ring-white/30 grid place-items-center">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <div className="flex-1 min-h-0 bg-slate-100 flex items-center justify-center">
+          {err ? <p className="text-[13px] font-bold text-rose-600 px-6 text-center">{err}</p>
+            : kind === 'other' ? (
+              <div className="text-center px-6">
+                <FileText className="w-12 h-12 mx-auto text-orange-500" />
+                <p className="mt-3 text-[14px] font-black text-slate-800">A PowerPoint file cannot be shown in the browser.</p>
+                <p className="mt-1 text-[12.5px] text-slate-500">Download it to open it in PowerPoint.</p>
+              </div>
+            ) : !url ? <Loader className="w-7 h-7 animate-spin text-orange-500" />
+            : kind === 'image' ? <img src={url} alt={a.name} className="max-w-full max-h-full object-contain" />
+            : <iframe src={url} title={a.name} className="w-full h-full bg-white" />}
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -538,13 +604,6 @@ function StageModal({ p, stage: opened, mode, lists, onSaved, onClose }: {
         )}
 
 
-        {/* The Update popup: every file on the six attachment stages, and Attach for the ones this person may edit. */}
-        {mode === 'update' && (p.attachStages?.length ?? 0) > 0 && (
-          <StageAttachments p={p} stages={p.attachStages!}
-            addable={p.halt || p.removed ? [] : p.attachStages!.filter(i => editable.includes(i))}
-            prefer={stage} onSaved={onSaved} />
-        )}
-
         {/* View details shows the brief details only. */}
         {(mode === 'view' || (mode === 'update' && mayEdit)) && <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
           {isCurrent && !notStarted && <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 text-amber-800 px-2.5 py-1">
@@ -732,6 +791,7 @@ function StageAttachments({ p, stages, addable, prefer, loose, onSaved }: {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const input = useRef<HTMLInputElement>(null);
+  const [viewing, setViewing] = useState<NpdAttachment | null>(null);
 
   const pick = async (list: FileList | null) => {
     if (!list?.length) return;
@@ -792,6 +852,7 @@ function StageAttachments({ p, stages, addable, prefer, loose, onSaved }: {
         {many && <>Attaching to <b>{stage + 1}. {PHASES[stage].label}</b> · </>}.jpg, .png, .pdf or .pptx · up to {ATTACH_MAX_MB} MB each</p>}
       {many && !canAdd && <p className="mb-2 text-[11px] text-slate-500">Files from {stages.map(i => PHASES[i].short).join(', ')}.</p>}
       <ErrorLine text={err} />
+      {viewing && <AttachmentPreview p={p} a={viewing} onClose={() => setViewing(null)} />}
       {files.length === 0
         ? <p className="text-[12px] text-slate-500">{many ? 'No files attached yet.' : 'No files attached at this stage.'}</p>
         : (
@@ -801,7 +862,7 @@ function StageAttachments({ p, stages, addable, prefer, loose, onSaved }: {
               return (
                 <li key={a.id} className="flex items-center gap-2 px-3 py-2">
                   {img ? <ImageIcon className="w-4 h-4 shrink-0 text-sky-600" /> : <FileText className="w-4 h-4 shrink-0 text-orange-600" />}
-                  <button type="button" onClick={() => open(a)} title="Download"
+                  <button type="button" onClick={() => setViewing(a)} title="Open"
                     className="flex-1 min-w-0 text-left">
                     <span className="block truncate text-[12.5px] font-bold text-slate-800 hover:text-orange-600">{a.name}</span>
                     <span className="block text-[11px] text-slate-500">{many && <b className="text-orange-700">{a.phase + 1}. {PHASES[a.phase].short} · </b>}{fmtSize(a.size)} · {a.by || '—'} · {fmtDate(a.onDate)}</span>
