@@ -78,7 +78,7 @@ const VIEW_META: Record<AppView, { title: string; subtitle: string }> = {
   'npd-tracker':     { title: 'NPD Master Tracker',   subtitle: 'New Product Development' },
   'manpower-plan':   { title: 'Manpower Planning',     subtitle: 'Sanctioned headcount and requests' },
   'sign-ins':        { title: 'Sign-ins',             subtitle: 'Who signs in to the intranet' },
-  'nominations':     { title: 'APIS UPLIFT Stars',    subtitle: 'Nominate colleagues who live our values' },
+  'nominations':     { title: 'UPLIFT Stars',         subtitle: 'Nominate colleagues who live our values' },
   'identity-cards':  { title: 'Identity Cards',       subtitle: 'Every saved employee ID card' },
   'insurance':       { title: 'Medical Insurance',   subtitle: 'Health cover & claims' },
   'attendance':      { title: 'Attendance',          subtitle: 'Live from Pocket HRMS' },

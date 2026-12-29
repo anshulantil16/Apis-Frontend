@@ -102,7 +102,7 @@ export function NominationsPage() {
             <h1 className="text-[26px] sm:text-[30px] font-black leading-tight
                            bg-gradient-to-r from-amber-600 via-orange-500 to-amber-600 bg-[length:200%_auto]
                            bg-clip-text text-transparent animate-gradient">
-              APIS UPLIFT Stars{form?.monthLabel ? ` · ${form.monthLabel}` : ''}
+              UPLIFT Stars{form?.monthLabel ? ` · ${form.monthLabel}` : ''}
             </h1>
             <p className="mt-0.5 text-[13.5px] font-semibold text-amber-900/80">
               Tell us who lives our values. Pick {form ? `${form.min} to ${form.max}` : '2 to 6'} colleagues

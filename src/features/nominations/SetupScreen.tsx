@@ -360,7 +360,7 @@ function DatesModal({ row, onClose, onSaved, onError }: {
         <label className="block">
           <span className="text-[12px] font-black uppercase tracking-wide text-slate-500">Name</span>
           <input value={title} onChange={e => setTitle(e.target.value)} id="cycle-title"
-            placeholder="e.g. APIS UPLIFT Stars 2026"
+            placeholder="e.g. UPLIFT Stars 2026"
             className="mt-1.5 w-full rounded-xl ring-1 ring-slate-300 focus:ring-amber-400 px-3 py-2.5 text-[13px] outline-none" />
           <span className="mt-1 block text-[12px] text-slate-500 leading-relaxed">
             What every employee sees. Leave it empty and the page names no period at all —
