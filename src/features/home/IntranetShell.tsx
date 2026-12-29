@@ -763,7 +763,7 @@ export function IntranetShell({ active, onNavigate, children, subNav, title, sub
 
               {/* Every employee nominates colleagues for the values - no grant
                   needed (the results are, inside the page). */}
-              <button onClick={() => go('nominations')} title="APIS UPLIFT Stars — nominate colleagues who live our values"
+              <button onClick={() => go('nominations')} title="UPLIFT Stars — nominate colleagues who live our values"
                 className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[12px] font-bold transition-all
                            ${active === 'nominations'
                              ? 'bg-white/10 text-amber-300 ring-1 ring-amber-500/30'

@@ -825,10 +825,12 @@ and not a status — the `ran out` chip is the only thing that stops it reading
 identically to a live approval. The Requests filters gained **Urgent** and
 **Ran out** alongside the five that were there.
 
-## APIS UPLIFT Stars (`src/features/nominations/`)
+## UPLIFT Stars (`src/features/nominations/`)
 
-**The product is called APIS UPLIFT Stars.** Every string a user reads says
-so -- the sidebar ("UPLIFT Stars"), the hero, `App.tsx`'s title. The folder,
+**The product is called UPLIFT Stars**, with no "APIS" in front of it (asked
+for on 29-12-2026; the hero and `App.tsx` carried the longer name for one
+release). Every string a user reads says so -- the sidebar, the hero, the
+shell tooltip, `App.tsx`'s title, the Setup name placeholder. The folder,
 the view id `'nominations'`, the API base and the AppKey value stay as they
 are: each is paired with a backend identifier that cannot move without
 rewriting live grants. Same rule as Help Desk / `roompulse`.
@@ -886,6 +888,11 @@ Head Office / Plant Stars** board on Results beside the value winners.
   is about the person filling the form, not about a colleague. It says the
   March gift is decided from these and does not pretend the tool tracks
   whether anybody kept one.
+- `ResolutionsPanel` on Results is the whole round's promises, grant-only
+  like `by`. It exists because the field was typed, fetched and exported and
+  **drawn by nothing** for a release: the only way to read the list the March
+  gift is decided from was to download the workbook. Anything added to a
+  payload here owes itself the same check -- stored is not shown.
 - `StarsBoard` draws its three cards in **one hue**, not three. They are
   three answers to the same question and three colours would imply a
   ranking between the offices. Which group somebody is in is decided on the

@@ -1,4 +1,4 @@
-/* APIS UPLIFT Stars - the server's shapes and the calls that fetch them.
+/* UPLIFT Stars - the server's shapes and the calls that fetch them.
 
    The rules (2 to 6 colleagues, 1 to 4 values each, never yourself) are the
    server's and arrive on the form answer. Nothing here hard-codes them: they
@@ -67,7 +67,11 @@ export interface Star {
   top: number; tied: boolean; nominated: number;
   people: { person: Person; count: number }[];
 }
-export interface Resolution {
+/* Named ...Row, not `Resolution`: these are rows of a published list, and
+   the bare name invites a clash with the DOM's own Resolution-ish globals and
+   with a component called the same thing -- `Star` already has to be aliased
+   at its import site for exactly that reason. */
+export interface ResolutionRow {
   name: string; employeeCode: string; department: string; text: string;
 }
 export interface ResultData {
@@ -78,7 +82,7 @@ export interface ResultData {
   winners: Winner[];
   stars: Star[];
   /* Personal promises, so they ride with `by`: empty on the public view. */
-  resolutions: Resolution[];
+  resolutions: ResolutionRow[];
   /* False on the public, announced view: the counts are the announcement and
      who nominated whom is not, so `by` is absent from every row — dropped on
      the server, not hidden here. */

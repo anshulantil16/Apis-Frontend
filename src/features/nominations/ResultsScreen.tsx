@@ -14,7 +14,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Crown, Download, Loader2, Lock, Medal, Megaphone, Star, Trophy } from 'lucide-react';
 
 import { downloadResults, getResults, inPeriod } from './api';
-import type { ResultData, ResultRow, Star as StarRow, Winner } from './api';
+import type { ResolutionRow, ResultData, ResultRow, Star as StarRow, Winner } from './api';
 import { artFor, Avatar, Badge, Counter, Modal, Skeleton, Tile, ValueIcon } from './ui';
 
 export function ResultsScreen({ month: thisMonth }: { month: string }) {
@@ -153,6 +153,8 @@ export function ResultsScreen({ month: thisMonth }: { month: string }) {
                   ))}
                 </div>
               </div>
+
+              <ResolutionsPanel rows={data.resolutions} />
             </>
           )}
 
@@ -337,6 +339,49 @@ function StarsBoard({ stars }: { stars: StarRow[] }) {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+/* Everybody's promise for the year ahead.
+
+   It was reaching the browser and going nowhere: the server sends it to the
+   grant, `api.ts` types it and the .xlsx has a whole sheet of it, but no
+   screen drew it -- so the only way to read the list the March gift is
+   decided from was to download the workbook. It is grant-only for the same
+   reason `by` is: a resolution is a personal promise, not part of what gets
+   announced, and the server drops it from an employee's payload. */
+function ResolutionsPanel({ rows }: { rows: ResolutionRow[] }) {
+  return (
+    <div className="rounded-2xl bg-white ring-1 ring-slate-200 overflow-hidden">
+      <div className="px-5 py-3.5 border-b border-slate-100">
+        <p className="text-[14px] font-black text-slate-900">
+          Resolutions for the year ahead
+          {rows.length > 0 && <span className="ml-2 text-[12px] font-bold text-slate-400 tabular-nums">{rows.length}</span>}
+        </p>
+        <p className="text-[11.5px] text-slate-500 leading-relaxed">
+          Everyone taking part writes one. The surprise gift at the March town hall is decided from
+          this list, by people — nothing here records whether one was kept.
+        </p>
+      </div>
+      {rows.length === 0 ? (
+        <p className="px-5 py-4 text-[12.5px] text-slate-400">Nobody has written one yet.</p>
+      ) : (
+        <div className="divide-y divide-slate-100 max-h-[30rem] overflow-y-auto">
+          {rows.map((r, i) => (
+            <div key={`${r.employeeCode}-${i}`} className="px-5 py-3 flex items-start gap-3">
+              <Avatar name={r.name} seed={r.employeeCode} size="md" />
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-black text-slate-900 truncate">{r.name}</p>
+                <p className="text-[11px] text-slate-500 truncate">
+                  {[r.employeeCode, r.department].filter(Boolean).join(' · ')}
+                </p>
+                <p className="mt-1 text-[12.5px] text-teal-900 leading-relaxed italic">“{r.text}”</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
