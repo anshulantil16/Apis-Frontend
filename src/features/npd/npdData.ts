@@ -15,8 +15,8 @@ export const PHASES = [
   { short: 'Mfg Mode',    label: 'Manufacturing Mode Division' },
   { short: 'Feasibility', label: 'Feasibility Choice' },
   { short: 'Recipe',      label: 'Recipe Finalization' },
-  { short: 'Lab Trial',   label: 'Lab Trial' },
   { short: 'CLT',         label: 'CLT (Central Location Test)' },
+  { short: 'Lab Test',    label: 'Lab Test' },
   { short: 'Packaging',   label: 'Packaging Development' },
   { short: 'Artwork',     label: 'Artwork Development & Finalization' },
   { short: 'Costing',     label: 'Costing Finalization' },
@@ -74,6 +74,45 @@ export interface NpdProject {
   updates: NpdUpdate[];
   /** Where each accept/reject proof stands, worked out by the server. */
   proofs?: NpdProof[];
+  /** Stages that take attachments (Recipe, CLT, Lab Test, Packaging, Artwork, Costing). */
+  attachStages?: number[];
+  attachments?: NpdAttachment[];
+}
+
+/** A file attached at one stage (jpg, png, pdf, pptx). */
+export interface NpdAttachment {
+  id: number; phase: number; updateId: number | null; name: string; size: number; by: string; onDate: string; canDelete: boolean;
+}
+
+export const ATTACH_ACCEPT = '.jpg,.jpeg,.png,.pdf,.pptx';
+
+export const uploadNpdAttachment = (id: number, stage: number, file: File, updateId?: number) => {
+  const fd = new FormData();
+  fd.append('file', file);
+  if (updateId) fd.append('updateId', String(updateId));
+  return call<NpdProject>(`/products/${id}/stages/${stage}/files/`, { method: 'POST', body: fd });
+};
+
+export const deleteNpdAttachment = (id: number, fileId: number) =>
+  call<NpdProject>(`/products/${id}/files/${fileId}/`, { method: 'DELETE' });
+
+/** An attachment's bytes, fetched with the session token. */
+export async function fetchNpdAttachment(id: number, a: NpdAttachment): Promise<Blob> {
+  const r = await apiFetch(`${NPD_API}/products/${id}/files/${a.id}/`);
+  if (!r.ok) {
+    const d = await r.json().catch(() => ({}));
+    throw new Error(d.error || 'Could not open the file.');
+  }
+  return r.blob();
+}
+
+/** Fetch an attachment and save it under its own name. */
+export async function downloadNpdAttachment(id: number, a: NpdAttachment) {
+  const url = URL.createObjectURL(await fetchNpdAttachment(id, a));
+  const link = document.createElement('a');
+  link.href = url; link.download = a.name;
+  document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 /** One accept/reject proof at Artwork Development. A rejection starts a day
@@ -181,8 +220,8 @@ export function daysSince(iso: string, today = new Date()): number {
 }
 
 /** When a stage started and ended, read off its updates.
- *   start -- the first update written at that stage (Stage 1 falls back to
- *            the product's start date, which is when the brief began);
+ *   start -- Stage 1: the product's start date (from the Add-product form);
+ *            other stages: the first update written at that stage;
  *   end   -- the latest update that completed it; null while open, or for a
  *            stage marked complete with no dated entry (history imported
  *            from the Excel tracker did not record stages);
@@ -191,7 +230,8 @@ export function stageDates(p: NpdProject, stage: number): {
   start: string | null; end: string | null; days: number | null; complete: boolean;
 } {
   const here = p.updates.filter(u => u.phase === stage && u.kind !== 'brief').map(u => u.onDate).sort();
-  const start = here[0] ?? (stage === 0 ? p.startDate : null);
+  // Stage 1 starts on the start date picked in the Add-product form.
+  const start = stage === 0 ? p.startDate : here[0] ?? null;
   const complete = p.completedStages.includes(stage);
   const end = complete
     ? p.updates.filter(u => u.phase === stage && u.completedStage).map(u => u.onDate).sort().pop() ?? null
