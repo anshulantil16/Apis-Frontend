@@ -17,7 +17,7 @@
    "Nominations - results" - `canSeeResults` on the form's own answer, never
    inferred here. */
 import { useEffect, useState } from 'react';
-import { Award, Loader2, Settings2, Sparkles, Target, Trophy, UserCheck } from 'lucide-react';
+import { ArrowRight, Award, Loader2, Settings2, Sparkles, Target, Trophy, UserCheck } from 'lucide-react';
 
 import { getForm } from './api';
 import type { Form, ResolutionState } from './api';
@@ -199,18 +199,27 @@ export function NominationsPage() {
       {form && tab === 'mine' && !entered && !form.locked && (
         <div className="rounded-3xl border-2 border-dashed border-amber-300 bg-amber-50/40 px-6 py-12 text-center">
           <Award className="w-10 h-10 mx-auto text-amber-500 animate-float" />
-          {/* The way in: green, floating, with a light flashing round it. */}
-          <div className="mt-5 flex justify-center animate-float">
+          {/* The way in: a real-looking green key - glossy top, a darker edge
+              underneath it, presses down when clicked - with a green flash pulsing round it. */}
+          <div className="mt-6 flex justify-center animate-float motion-reduce:animate-none">
             <span className="relative inline-flex">
-              <span aria-hidden className="absolute inset-0 rounded-full bg-emerald-400/60 blur-md animate-ping" />
-              <button type="button" onClick={enter} autoFocus
-                className="relative inline-flex items-center gap-2.5 rounded-full px-10 py-4
-                           bg-gradient-to-r from-emerald-400 via-green-500 to-emerald-600 text-white text-[18px] font-black
-                           tracking-wide ring-4 ring-emerald-200 shadow-[0_12px_40px_-8px_rgba(16,185,129,0.75)]
-                           hover:scale-105 hover:shadow-[0_16px_48px_-6px_rgba(16,185,129,0.9)] transition-transform">
-                <Sparkles className="w-5 h-5 animate-sparkle" /> Enter
-                <Sparkles className="w-5 h-5 animate-sparkle [animation-delay:1.2s]" />
-              </button>
+            {/* the flash: a green glow pulsing out from behind the key */}
+            <span aria-hidden className="absolute inset-0 rounded-2xl bg-emerald-400/70 blur-md animate-ping motion-reduce:animate-none" />
+            <button type="button" onClick={enter} autoFocus
+              className="group relative inline-flex items-center gap-3 rounded-2xl px-12 py-4
+                         bg-gradient-to-b from-emerald-400 via-emerald-500 to-green-600
+                         text-white text-[19px] font-black tracking-wide
+                         [text-shadow:0_1px_1px_rgba(0,0,0,0.25)]
+                         shadow-[inset_0_1px_0_rgba(255,255,255,0.55),0_6px_0_#047857,0_14px_24px_-6px_rgba(4,120,87,0.55)]
+                         hover:brightness-105 hover:-translate-y-0.5
+                         hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.55),0_8px_0_#047857,0_18px_28px_-6px_rgba(4,120,87,0.6)]
+                         active:translate-y-[5px] active:shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_1px_0_#047857,0_4px_10px_-4px_rgba(4,120,87,0.5)]
+                         focus:outline-none focus-visible:ring-4 focus-visible:ring-emerald-200 transition-all duration-150">
+              {/* gloss on the upper half */}
+              <span aria-hidden className="pointer-events-none absolute inset-x-1 top-1 h-1/2 rounded-t-xl bg-gradient-to-b from-white/45 to-white/0" />
+              <span className="relative">Enter</span>
+              <ArrowRight className="relative w-5 h-5 transition-transform group-hover:translate-x-1" />
+            </button>
             </span>
           </div>
         </div>
