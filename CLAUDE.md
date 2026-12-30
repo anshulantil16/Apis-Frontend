@@ -11,11 +11,17 @@ commit. The other person's session has no other way to learn it.
 
 ## Branches
 
-`dev_anshul`, `qa` and `dev_rainy` are kept **identical**. Work lands on your
-own branch and is then fast-forwarded onto the other two.
+One branch per person — `dev_anshul`, `dev_rainy`, `dev_abhay`, `dev_sahil` —
+plus `qa`, and they are all kept **identical**. Work lands on your own branch
+and is then fast-forwarded onto the others.
 
-Both of us commit as `anshulantil16 <anshul@apisindia.com>`, so git authorship
-says nothing about who wrote a change — the branch it arrived on does.
+**Everyone commits as `anshulantil16 <anshul@apisindia.com>`** (one shared git
+account), so git authorship says nothing about who wrote a change — the branch
+it arrived on does. Abhay (GitHub `APIS2004`) joined on 30-12-2026; `dev_abhay`
+is his.
+
+`prod` is the exception and is never in that set: `qa` is merged into it when a
+release is asked for, never the other way round.
 
 ## Building — this one bites
 
