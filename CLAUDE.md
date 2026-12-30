@@ -945,6 +945,34 @@ four values in a row:
   goes: the dismissal is a `setTimeout`, never the animation ending — do not
   rewire it to an `animationend`.
 
+### `PulseBand` -- standings on the page everybody opens
+
+How the round is going, under the hero on the **My nominations** step only:
+the company figure, how many sent today, the top five departments by share,
+and the reader's own department in or out of that five (asked for on
+30-12-2026 to get people filling it early).
+
+- **It sits outside the Enter gate on purpose.** It is the reason to press
+  Enter, so it has to be readable before pressing it.
+- **Not on Results or Taking part.** Those answer the same question in far
+  more detail; a band above them is two sets of figures about one thing.
+- **Aggregates only, and the server is what guarantees that.** No names, no
+  picks, no reasons, no resolutions, and no list of who has not sent. A
+  department under `pulse.minDept` is marked `ranked: false` and carries a
+  name and nothing else -- **never render a figure off one**, and do not add
+  a "departments yet to start" list, which is the same leak by another route.
+  The backend CLAUDE.md has the reasoning; the floor is enforced there.
+- **No bottom five.** Ranking the leaders is an invitation; naming the
+  stragglers is something done to people.
+- One hue for every department row -- they are answers to the same question
+  and a colour per department would imply the colour meant something -- and
+  every bar prints its own number, per the chart rules above.
+- The nudge line is ordered by what changes behaviour: being first from your
+  own department beats the company count, which beats "yours is counted,
+  nudge somebody". The first of those is only ever said where the server
+  ranked the department, since "nobody from Costing yet" about a team of
+  three is a statement about two named colleagues.
+
 ### The plan's four, and where each lives
 
 Up to **eight** colleagues (`form.max`, mirrored not hard-coded), a **reason**

@@ -23,6 +23,7 @@ import { getForm } from './api';
 import type { Form, ResolutionState } from './api';
 import { NominateScreen } from './NominateScreen';
 import { ParticipationScreen } from './ParticipationScreen';
+import { PulseBand } from './PulseBand';
 import { ResolutionScreen } from './ResolutionScreen';
 import { ResultsScreen } from './ResultsScreen';
 import { SetupScreen } from './SetupScreen';
@@ -189,6 +190,13 @@ export function NominationsPage() {
           <Skeleton rows={3} />
         </>
       )}
+
+      {/* How the round is going. On the nomination step only -- Results and
+          Taking part answer the same question in far more detail, and
+          repeating it above them would be two sets of figures about one
+          thing. It sits OUTSIDE the Enter gate on purpose: it is the reason
+          to press Enter, so it has to be readable before pressing it. */}
+      {form && tab === 'mine' && <PulseBand form={form} />}
 
       {form && tab === 'mine' && (entered || form.locked) && (
         <>

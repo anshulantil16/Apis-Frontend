@@ -49,6 +49,30 @@ export interface ResolutionForm {
   month: string; monthLabel: string; cycle: CycleBlock; resolution: ResolutionState;
 }
 
+/** How the round is going, on the page every employee opens.
+
+    Aggregates ONLY -- no names, no picks, and deliberately no list of who
+    has not sent. A department smaller than `minDept` is counted into the
+    company totals and ranked nowhere, including the reader's own: a
+    three-person team reading "1 of 3" where you are the 1 has told you about
+    the other two. The server is the one that applies that floor; nothing
+    here may widen it. */
+export interface PulseDept {
+  department: string; people: number; sent: number; share: number; rank: number;
+}
+export interface Pulse {
+  eligible: number; sent: number; share: number;
+  /** Sent today (IST), so the band can show the round moving. */
+  today: number;
+  top: PulseDept[];
+  /** How many departments clear `minDept` at all. */
+  departments: number;
+  minDept: number;
+  /** The reader's own department. `ranked` false means it is under the floor
+      and carries a name and nothing else -- never render figures off it. */
+  mine: ({ ranked: true } & PulseDept) | { ranked: false; department: string };
+}
+
 export interface Form {
   month: string; monthLabel: string; values: Value[];
   min: number; max: number; maxValues: number;
@@ -68,6 +92,7 @@ export interface Form {
      canManage is the superadmin who opens and closes the window. */
   canSeeResults: boolean; resultsPublic: boolean; canManage: boolean;
   cycle: CycleBlock;
+  pulse: Pulse;
 }
 
 export interface ResultRow {
