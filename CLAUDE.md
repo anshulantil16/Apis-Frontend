@@ -916,9 +916,38 @@ sends, separate winners, separate screens.
   keyframe**, so `prefers-reduced-motion` in `index.css` keeps switching all
   of it off from one place.
 
+### The value scene plays twice, and the second one is not a `Modal`
+
+The gallery opens a value and it stays open. `ValueFlash` shows the **same**
+`ValueScene` for three seconds when somebody ticks a value on a colleague's
+card, then takes itself away (asked for on 30-12-2026 as "2-4 sec only with
+timer"; `FLASH_SECONDS` is the one place that number lives).
+
+Reusing `Modal` for it would have been wrong and the reasons are worth
+keeping, because every one of them is invisible until somebody is picking
+four values in a row:
+
+- **The backdrop does not catch clicks.** `pointer-events-none` on the
+  wrapper, `pointer-events-auto` on the card alone — so the next chip is
+  still pressable with the scene on screen, and ticking another value swaps
+  the scene and restarts the clock instead of queueing a second popup.
+- **Focus is never moved.** `Modal` focuses its panel and hands focus back on
+  close; four times in a row that takes the keyboard off the chips. Nothing
+  in the flash is a decision, so there is nothing to focus.
+- **It plays on picking only** — never on un-picking, and never on a pick the
+  card refused for being over `maxValues`. Un-ticking is a correction, and
+  reading a value's meaning out at somebody taking it back is the tool
+  arguing with them.
+- **The timer is drawn.** A popup that vanishes on its own with no warning
+  reads as a glitch. The bar reuses `grow-x` **reversed** with an inline
+  duration rather than defining a shrink keyframe, so the rule above still
+  holds. With motion disabled the bar just sits full and the popup still
+  goes: the dismissal is a `setTimeout`, never the animation ending — do not
+  rewire it to an `animationend`.
+
 ### The plan's four, and where each lives
 
-Up to **ten** colleagues (`form.max`, mirrored not hard-coded), a **reason**
+Up to **eight** colleagues (`form.max`, mirrored not hard-coded), a **reason**
 box on every card, a **resolution** panel below the deck, and the **Sales /
 Head Office / Plant Stars** board on Results beside the value winners.
 
