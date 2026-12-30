@@ -23,8 +23,8 @@
    `prefers-reduced-motion` keeps switching all of it off from `index.css`. */
 import { Flame, Sparkles, TrendingUp, Trophy, Users } from 'lucide-react';
 
-import type { Form } from './api';
-import { Counter } from './ui';
+import type { Form, PulseValue, Value } from './api';
+import { artFor, Counter, ValueIcon } from './ui';
 
 /** A department's bar. One hue for every row: these are answers to the same
     question, and a colour per department would imply the colours meant
@@ -155,6 +155,87 @@ export function PulseBand({ form }: { form: Form }) {
           )}
         </div>
       </div>
+
+      <ValueShares form={form} />
     </section>
+  );
+}
+
+/* ── Which values the company is mentioning ────────────────────────────────
+
+   Asked for on 30-12-2026: let somebody see which values other people are
+   picking. Two things about this are not presentation choices.
+
+   **It is bars and never a pie.** Up to `maxValues` values are ticked on
+   every card, so the eight shares do not add up to 100 and are not parts of
+   one whole -- a pie or a stacked bar would state something false about them.
+   The label says "of nominations" for the same reason, because "42%" with no
+   denominator reads as 42% of people.
+
+   **It is the whole eight, ranked, not a top three.** The point of showing it
+   is partly the quiet end of the list: a value nobody is mentioning is the
+   one worth noticing, and cropping to the leaders turns the board into a
+   bandwagon -- which is the real risk of publishing this at all. The line
+   under it says to pick what fits the colleague, for the same reason. A value
+   somebody ticks because it is winning is a worse record than one they picked
+   themselves, and this feature's whole output is that record. */
+function ValueShares({ form }: { form: Form }) {
+  const p = form.pulse;
+  const byKey = new Map(form.values.map(v => [v.key, v]));
+  const most = p.values.length ? p.values[0].share : 0;
+
+  return (
+    <div className="border-t border-slate-100 px-4 py-4">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <Sparkles className="w-4 h-4 text-amber-500" />
+        <p className="text-[13px] font-black text-slate-900">What colleagues are being recognised for</p>
+        {p.values.length > 0 && (
+          <span className="ml-auto text-[11px] font-semibold text-slate-400">
+            share of the {p.nominations} nominations sent so far · each card ticks up to {form.maxValues},
+            so these do not add up to 100%
+          </span>
+        )}
+      </div>
+
+      {p.values.length === 0 ? (
+        <p className="mt-3 rounded-xl bg-slate-50 px-3 py-4 text-center text-[12.5px] font-semibold text-slate-500">
+          This appears once {p.minVoices} colleagues have sent theirs — with fewer than that, the
+          shares would simply be reading one person's own ticks back out.
+        </p>
+      ) : (
+        <>
+          <div className="mt-2.5 grid gap-x-5 gap-y-1 sm:grid-cols-2">
+            {p.values.map(v => <ValueRow key={v.key} v={v} meta={byKey.get(v.key)} most={most} />)}
+          </div>
+          <p className="mt-3 text-[11px] font-semibold text-slate-400 leading-snug">
+            Pick the values that fit the colleague you are nominating, not the ones out in front —
+            what somebody is recognised for is read out at the review, and it should be the real reason.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+/* One value's bar. The icon carries which value it is -- the eight gradients
+   are decorative identity, as `Avatar` is -- and the BAR stays one hue with
+   its number printed beside it, which is the rule the value bars on Results
+   already follow. Scaled against the most-mentioned rather than against 100,
+   so the differences between eight values that all score 20-60% stay
+   readable; the printed figure is the real one either way. */
+function ValueRow({ v, meta, most }: { v: PulseValue; meta?: Value; most: number }) {
+  return (
+    <div className="flex items-center gap-2.5 py-0.5">
+      <span className="w-5 text-center text-[11px] font-black tabular-nums text-slate-400">{v.rank}</span>
+      {meta
+        ? <ValueIcon v={meta} />
+        : <span className={`w-6 text-center text-[11px] font-black ${artFor(v.key).ink}`}>{v.letter}</span>}
+      <span className="min-w-0 flex-1 truncate text-[12.5px] font-bold text-slate-700">{v.name}</span>
+      <span className="w-20 sm:w-28 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+        <span className="block h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500 animate-grow-x"
+          style={{ width: `${most ? Math.max(Math.round(v.share * 100 / most), 2) : 2}%` }} />
+      </span>
+      <span className="w-12 text-right text-[12px] font-black tabular-nums text-slate-900">{v.share}%</span>
+    </div>
   );
 }

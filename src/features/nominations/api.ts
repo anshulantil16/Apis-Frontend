@@ -60,6 +60,14 @@ export interface ResolutionForm {
 export interface PulseDept {
   department: string; people: number; sent: number; share: number; rank: number;
 }
+/** One value's share of the round's nominations.
+
+    **These do NOT sum to 100.** Up to `maxValues` are ticked on every card,
+    so `share` reads "this share of nominations mentioned it". Draw bars,
+    never a pie: the parts are not parts of one whole. */
+export interface PulseValue {
+  key: string; name: string; letter: string; picks: number; share: number; rank: number;
+}
 export interface Pulse {
   eligible: number; sent: number; share: number;
   /** Sent today (IST), so the band can show the round moving. */
@@ -71,6 +79,14 @@ export interface Pulse {
   /** The reader's own department. `ranked` false means it is under the floor
       and carries a name and nothing else -- never render figures off it. */
   mine: ({ ranked: true } & PulseDept) | { ranked: false; department: string };
+  /** All eight ranked by mentions, or EMPTY until `minVoices` people have
+      sent. Empty means "not enough yet", never "these values have none" --
+      a round with one sender showing a value at 100% is that person's own
+      ticks read back out. */
+  values: PulseValue[];
+  /** The denominator of every `share` above: nomination rows, not people. */
+  nominations: number;
+  minVoices: number;
 }
 
 export interface Form {

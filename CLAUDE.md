@@ -973,6 +973,31 @@ and the reader's own department in or out of that five (asked for on
   ranked the department, since "nobody from Costing yet" about a team of
   three is a statement about two named colleagues.
 
+`ValueShares` under it is which values the company is mentioning. Three rules:
+
+- **Bars, never a pie or a stacked bar.** Every card ticks up to `maxValues`,
+  so the eight shares do not add up to 100 and are not parts of one whole --
+  either shape would state something false about them. The caption says
+  "share of the N nominations sent so far", because "42%" with no denominator
+  reads as 42% of people.
+- **All eight, ranked, never a top three.** Part of the point is the quiet
+  end of the list: a value nobody mentions is the one worth noticing, and
+  cropping to the leaders turns the board into a bandwagon. The line
+  underneath -- pick what fits the colleague, not what is out in front --
+  is there for the same reason and is not filler. A value somebody ticks
+  because it is winning is a worse record than one they chose, and that
+  record is this feature's entire output.
+- **Empty means "not enough has been sent yet", not "no mentions".** The
+  server withholds the whole list under `minVoices`; say so, as the panel
+  does, rather than drawing eight zeroes.
+
+The icon carries which value a row is -- the eight gradients are decorative
+identity, as `Avatar` is -- while the **bar stays one hue with its number
+printed beside it**, the rule the value bars on Results already follow. The
+bar is scaled against the most-mentioned value rather than against 100, so
+eight values that all score 20-60% stay readable; the printed figure is the
+real one either way.
+
 ### The plan's four, and where each lives
 
 Up to **eight** colleagues (`form.max`, mirrored not hard-coded), a **reason**
