@@ -256,6 +256,88 @@ export function ValueScene({ v }: { v: Value }) {
   );
 }
 
+/* ── The value flash ───────────────────────────────────────────────────── */
+
+/* The same scene the gallery opens, shown for a moment when somebody ticks a
+   value on a colleague's card, then gone on a timer.
+
+   **It is deliberately NOT a `Modal`.** Picking up to four values a card is a
+   rhythm, and `Modal` locks the body scroll, traps focus and hands focus back
+   on close -- four times in a row that fights the person using it, and the
+   chip they pressed loses focus every time. So:
+
+   - **the backdrop does not catch clicks** (`pointer-events-none`), which is
+     what lets the next chip be pressed with this still on screen. Picking
+     another value swaps the scene and restarts the clock rather than queueing
+     a second popup;
+   - **focus is never moved.** Nothing here is a decision, so there is nothing
+     to focus; the keyboard stays on the chips;
+   - Escape and a click on the card itself dismiss it early.
+
+   `SECONDS` is the whole of "2-4 sec with a timer" from the request -- three,
+   the middle of what was asked for. The bar under the scene is the timer made
+   visible, because a popup that vanishes on its own with no warning reads as a
+   glitch. It reuses `grow-x` **reversed** rather than defining a shrink
+   keyframe, so the feature still owns none and `prefers-reduced-motion` keeps
+   switching every animation off from `index.css` alone. With motion disabled
+   the bar simply sits full and the timer still fires -- the dismissal is a
+   `setTimeout`, never the animation ending. */
+
+export const FLASH_SECONDS = 3;
+
+export function ValueFlash({ v, nonce, onDone, seconds = FLASH_SECONDS }: {
+  v: Value | null; nonce: number; onDone: () => void; seconds?: number;
+}) {
+  const done = useRef(onDone);
+  done.current = onDone;
+
+  useEffect(() => {
+    if (!v) return;
+    const t = window.setTimeout(() => done.current(), seconds * 1000);
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') done.current(); };
+    window.addEventListener('keydown', key);
+    return () => { window.clearTimeout(t); window.removeEventListener('keydown', key); };
+    // `nonce` is in here on purpose: ticking the SAME value again on another
+    // card has to restart the clock, and the key alone would not change.
+  }, [v, v?.key, nonce, seconds]);
+
+  if (!v) return null;
+  const art = artFor(v.key);
+  return createPortal(
+    <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 pointer-events-none">
+      <span aria-hidden className="absolute inset-0 bg-slate-900/25 backdrop-blur-[1px] animate-fade" />
+      <div role="status" aria-live="polite" onClick={() => done.current()}
+        className="relative w-full max-w-lg rounded-2xl bg-white shadow-2xl ring-1 ring-slate-200
+                   overflow-hidden animate-pop pointer-events-auto cursor-pointer">
+        <div className="px-5 py-3.5 flex items-center gap-3 border-b border-slate-100">
+          <ValueIcon v={v} size="lg" />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <span className={`text-[10.5px] font-black uppercase tracking-wider ${art.ink}`}>{v.letter}</span>
+              {!v.in_uplift && (
+                <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[9.5px] font-black uppercase tracking-wide text-slate-500">
+                  beside UPLIFT
+                </span>
+              )}
+            </div>
+            <p className="text-[17px] font-black text-slate-900 leading-tight">{v.name}</p>
+          </div>
+          <span className="text-[11px] font-bold text-slate-400 whitespace-nowrap">tap to close</span>
+        </div>
+        <div className="px-5 py-4"><ValueScene v={v} /></div>
+        {/* the timer, made visible */}
+        <div className="h-1.5 bg-slate-100">
+          <div key={`${v.key}-${nonce}`}
+            className={`h-full bg-gradient-to-r ${art.grad} animate-grow-x`}
+            style={{ animationDuration: `${seconds}s`, animationDirection: 'reverse',
+                     animationTimingFunction: 'linear' }} />
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 /* ── Modal ─────────────────────────────────────────────────────────────── */
 
 /* Escape closes, the page behind stops scrolling, the backdrop is clickable,

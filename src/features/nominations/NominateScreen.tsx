@@ -14,7 +14,7 @@ import {
 
 import { forPeriod, getEveryone, saveForm } from './api';
 import type { Form, Person, ResolutionState, Value } from './api';
-import { artFor, Avatar, Confetti, Modal, Ring, ValueIcon, ValueScene } from './ui';
+import { artFor, Avatar, Confetti, Modal, Ring, ValueFlash, ValueIcon, ValueScene } from './ui';
 
 interface Row { uid: number; person: Person; values: string[]; reason: string }
 
@@ -38,6 +38,10 @@ export function NominateScreen({ form, onSaved, onStepTwo, reveal = null }: {
   const [picking, setPicking] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [done, setDone] = useState<Row[] | null>(null);
+  /* The value whose scene is playing, and a counter that restarts its timer
+     when the same one is ticked again. See `ValueFlash` in ui.tsx. */
+  const [flash, setFlash] = useState<Value | null>(null);
+  const [flashN, setFlashN] = useState(0);
 
   const change = (uid: number, values: string[]) => {
     setRows(rs => rs.map(r => (r.uid === uid ? { ...r, values } : r)));
@@ -50,6 +54,15 @@ export function NominateScreen({ form, onSaved, onStepTwo, reveal = null }: {
     const on = row.values.includes(key);
     if (!on && row.values.length >= form.maxValues) return;
     change(row.uid, on ? row.values.filter(k => k !== key) : [...row.values, key]);
+    /* The scene plays on PICKING a value, never on un-picking one and never on
+       a pick the card refused (both return above). Un-ticking is a correction
+       and has nothing to say; reading the meaning out at somebody taking a
+       value BACK would be the tool arguing with them. The nonce restarts the
+       clock when the same value is ticked again on another card. */
+    if (!on) {
+      const picked = form.values.find(v => v.key === key) ?? null;
+      if (picked) { setFlash(picked); setFlashN(n => n + 1); }
+    }
   };
   const add = (p: Person) => {
     setRows(rs => (rs.length >= form.max ? rs : [...rs, { uid: nextUid++, person: p, values: [], reason: '' }]));
@@ -318,6 +331,10 @@ export function NominateScreen({ form, onSaved, onStepTwo, reveal = null }: {
           ))}
         </div>
       </Modal>
+
+      {/* The value's scene, on ticking it on a card. Portalled and
+          non-blocking, so the next chip stays pressable. */}
+      <ValueFlash v={flash} nonce={flashN} onDone={() => setFlash(null)} />
     </div>
   );
 }
