@@ -77,12 +77,26 @@ export const removeFile = (which: 'video' | 'joiners') =>
   send(`/${which}/file/`, { method: 'DELETE' });
 
 /** Sends the real letter to the signed-in person and nobody else. The
-    address comes from their session on the server; nothing is passed. */
-export async function sendTest(): Promise<string> {
+    address comes from their session on the server; nothing is passed.
+
+    `seconds` is how long that one real mail took. With a video attached it
+    is the most useful number on the page - one mail times seven hundred is
+    the difference between a ten-minute run and an overnight one, and this
+    measures it before anybody is committed to it. */
+export async function sendTest(): Promise<{ sentTo: string; seconds: number }> {
   const r = await apiFetch(`${API}/test/`, { method: 'POST', body: '{}' });
   const body = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(body.error || 'The test mail did not go.');
-  return body.sentTo as string;
+  return { sentTo: body.sentTo as string, seconds: Number(body.seconds) || 0 };
+}
+
+/** One mail's measured time x everybody still to go, in plain words. */
+export function runEstimate(seconds: number, people: number): string {
+  const mins = Math.round((seconds * people) / 60);
+  if (mins < 1) return 'under a minute for all of them';
+  if (mins < 90) return `about ${mins} minutes for all ${people}`;
+  const hours = Math.round(mins / 6) / 10;
+  return `about ${hours} hours for all ${people}`;
 }
 
 export const sendNow = () =>

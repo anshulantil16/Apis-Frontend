@@ -252,7 +252,13 @@ export function CompanyMailerPage({ onBack }: { onBack?: () => void }) {
             disabled={!!busy || sending}
             onClick={async () => {
               setBusy('test'); setError(''); setSaid('');
-              try { setSaid(`Sent to ${await api.sendTest()} — check your inbox.`); }
+              try {
+                const t = await api.sendTest();
+                setSaid(`Sent to ${t.sentTo} in ${t.seconds}s — check your inbox.`
+                  + (counts.toMail
+                      ? ` At that rate, ${api.runEstimate(t.seconds, counts.toMail)}.`
+                      : ''));
+              }
               catch (e) { setError(e instanceof Error ? e.message : 'It did not send.'); }
               finally { setBusy(''); }
             }}
