@@ -629,6 +629,13 @@ extra-time figure. The "Extra time" popup needs a completed shift — early
 minutes alone on a short day are not "stayed extra". The backend's
 `my-punch/` returns the same `shiftStart` / `earlyMinutes`.
 
+## Identity Card QR (`src/features/home/idCardDraw.ts`)
+
+**The QR is `qrText()`**, the one source for every card (own card, HR view,
+editor, PDF): company, name, code, department, the return-if-found address,
+and last the website `COMPANY_URL` (https://apisindia.com/en, asked for on
+31-12-2026). Keep it short - every line makes the code denser on a 54 mm card.
+
 ## Manpower Planning (`src/features/manpowerplan/`)
 
 Sanctioned headcount, who is actually on the floor, and the requests to go
