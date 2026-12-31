@@ -50,25 +50,104 @@ export function since(hours: number | null | undefined) {
   return rest ? `${days} d ${rest} h` : `${days} d`;
 }
 
+/* The look that goes with each of the four validated hues (plus slate), for
+ * the decorative parts of a tile or card: the icon bubble, its glow, the tint
+ * when a toggle is on. These are not data encodings — every figure beside
+ * them is printed — so they may be gradients. Callers still pass the old
+ * `border-l-<hue>-<step>` class; the hue name is read out of it so no screen
+ * had to change to get the new face. */
+const LOOK = {
+  teal: { bubble: 'from-teal-400 to-teal-600', shadow: 'shadow-teal-500/30', soft: 'bg-teal-50/70', ring: 'ring-teal-400', text: 'text-teal-700', wash: 'from-teal-50' },
+  amber: { bubble: 'from-amber-300 to-amber-500', shadow: 'shadow-amber-500/30', soft: 'bg-amber-50/70', ring: 'ring-amber-400', text: 'text-amber-700', wash: 'from-amber-50' },
+  rose: { bubble: 'from-rose-400 to-rose-600', shadow: 'shadow-rose-500/30', soft: 'bg-rose-50/70', ring: 'ring-rose-400', text: 'text-rose-700', wash: 'from-rose-50' },
+  violet: { bubble: 'from-violet-400 to-violet-600', shadow: 'shadow-violet-500/30', soft: 'bg-violet-50/70', ring: 'ring-violet-400', text: 'text-violet-700', wash: 'from-violet-50' },
+  slate: { bubble: 'from-slate-400 to-slate-600', shadow: 'shadow-slate-500/25', soft: 'bg-slate-50', ring: 'ring-slate-400', text: 'text-slate-700', wash: 'from-slate-50' },
+} as const;
+export type LookName = keyof typeof LOOK;
+
+export function lookOf(tone: string | undefined) {
+  const m = (tone ?? '').match(/teal|amber|rose|violet|slate/);
+  return LOOK[(m?.[0] as LookName) ?? 'slate'];
+}
+
+function lookFromHex(hex: string | undefined) {
+  const name = (Object.keys(HUE) as (keyof typeof HUE)[]).find((k) => HUE[k] === hex);
+  return LOOK[(name ?? 'teal') as LookName];
+}
+
+/* A figure that counts up to itself when it first appears, so a screen
+ * opening reads as something arriving rather than a wall of digits. Strings
+ * ("3 d", "—") and reduced-motion readers get the value straight away, and
+ * the final frame is always the exact number the server sent. */
+export function CountUp({ value, ms = 900 }: { value: string | number; ms?: number }) {
+  const target = typeof value === 'number' && Number.isFinite(value) ? value : null;
+  const [shown, setShown] = useState<number | null>(target === null ? null : 0);
+  useEffect(() => {
+    if (target === null) { setShown(null); return; }
+    const still = typeof window !== 'undefined'
+      && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (still || target === 0) { setShown(target); return; }
+    let raf = 0;
+    const t0 = performance.now();
+    const tick = (t: number) => {
+      const p = Math.min(1, (t - t0) / ms);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setShown(p >= 1 ? target : Math.round(target * eased));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target, ms]);
+  return <>{target === null ? value : shown}</>;
+}
+
+export function IconBubble({ icon: Icon, tone, size = 'md' }: {
+  icon: React.ComponentType<{ className?: string }>; tone?: string; size?: 'sm' | 'md' | 'lg';
+}) {
+  const look = lookOf(tone);
+  const box = size === 'lg' ? 'w-11 h-11 rounded-2xl' : size === 'sm' ? 'w-7 h-7 rounded-lg' : 'w-9 h-9 rounded-xl';
+  const ico = size === 'lg' ? 'w-5.5 h-5.5' : size === 'sm' ? 'w-3.5 h-3.5' : 'w-4.5 h-4.5';
+  return (
+    <span className={`${box} shrink-0 inline-flex items-center justify-center bg-gradient-to-br
+      ${look.bubble} text-white shadow-lg ${look.shadow} ring-1 ring-white/40`} aria-hidden>
+      <Icon className={ico} />
+    </span>
+  );
+}
+
 export function Tile({ icon: Icon, label, value, hint, tone, onClick, active }: {
   icon: React.ComponentType<{ className?: string }>;
   label: string; value: string | number; hint?: string; tone: string;
   onClick?: () => void; active?: boolean;
 }) {
   const Box = onClick ? 'button' : 'div';
+  const look = lookOf(tone);
   return (
     <Box
-      {...(onClick ? { type: 'button' as const, onClick } : {})}
-      className={`flex-1 min-w-[158px] text-left bg-white rounded-xl ring-1 border-l-4 px-4 py-3
-        transition-shadow ${tone}
-        ${active ? 'ring-slate-400 shadow-sm' : 'ring-slate-200'}
-        ${onClick ? 'hover:shadow-md cursor-pointer' : ''}`}
+      {...(onClick ? { type: 'button' as const, onClick, 'aria-pressed': !!active } : {})}
+      className={`group relative overflow-hidden flex-1 min-w-[170px] text-left rounded-2xl
+        px-4 py-3.5 bg-gradient-to-br ${look.wash} via-white to-white
+        ${active ? `ring-2 ${look.ring} shadow-md` : 'ring-1 ring-slate-200 shadow-sm'}
+        ${onClick ? 'hover-lift cursor-pointer' : ''} animate-pop`}
     >
-      <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-slate-500">
-        <Icon className="w-3.5 h-3.5" />{label}
+      {/* the same icon, large and faint, in the corner: decoration only */}
+      <Icon className={`absolute -right-3 -bottom-3 w-20 h-20 opacity-[0.07] ${look.text}
+        transition-transform duration-500 group-hover:scale-110 group-hover:-rotate-6`} />
+      <div className="relative flex items-center gap-2.5">
+        <IconBubble icon={Icon} tone={tone} />
+        <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500 leading-tight">
+          {label}
+        </span>
+        {active && (
+          <span className={`ml-auto rounded-full p-0.5 bg-white ring-1 ${look.ring} ${look.text}`}>
+            <Check className="w-3 h-3" />
+          </span>
+        )}
       </div>
-      <p className="mt-1 text-2xl font-black text-slate-900 tabular-nums">{value}</p>
-      {hint && <p className="text-[11px] text-slate-500 mt-0.5">{hint}</p>}
+      <p className="relative mt-2 text-[28px] leading-none font-black text-slate-900 tabular-nums">
+        <CountUp value={value} />
+      </p>
+      {hint && <p className="relative text-[11px] text-slate-500 mt-1">{hint}</p>}
     </Box>
   );
 }
@@ -78,12 +157,18 @@ export function Banner({ kind, children }: { kind: 'warn' | 'error' | 'ok' | 'in
     : kind === 'ok' ? 'bg-emerald-50 ring-emerald-200 text-emerald-800'
       : kind === 'info' ? 'bg-slate-50 ring-slate-200 text-slate-700'
         : 'bg-amber-50 ring-amber-200 text-amber-900';
-  const Icon = kind === 'info' ? Info : AlertTriangle;
+  const Icon = kind === 'info' ? Info : kind === 'ok' ? Check : AlertTriangle;
+  const bubble = kind === 'error' ? 'bg-rose-500' : kind === 'ok' ? 'bg-emerald-500'
+    : kind === 'info' ? 'bg-sky-500' : 'bg-amber-500';
   return (
-    <div className={`rounded-xl ring-1 px-4 py-3 text-[12.5px] font-semibold ${tone}`}>
-      <div className="flex gap-2">
-        <Icon className="w-4 h-4 shrink-0 mt-0.5" />
-        <div className="min-w-0">{children}</div>
+    <div className={`rounded-2xl ring-1 px-4 py-3 text-[12.5px] font-semibold shadow-sm
+      animate-slide-down ${tone}`}>
+      <div className="flex gap-3">
+        <span className={`shrink-0 w-7 h-7 rounded-full ${bubble} text-white inline-flex
+          items-center justify-center shadow-md`} aria-hidden>
+          <Icon className="w-3.5 h-3.5" />
+        </span>
+        <div className="min-w-0 pt-1">{children}</div>
       </div>
     </div>
   );
@@ -100,14 +185,24 @@ export function Chip({ children, tone = 'bg-slate-100 text-slate-600 ring-slate-
   );
 }
 
-export function Card({ title, subtitle, right, children }: {
+export function Card({ title, subtitle, right, children, icon, tone }: {
   title: string; subtitle?: string; right?: ReactNode; children: ReactNode;
+  /* Optional: a picture for the heading, so a screen of cards can be scanned
+     by shape before anything is read. */
+  icon?: React.ComponentType<{ className?: string }>;
+  tone?: string;
 }) {
   return (
-    <section className="bg-white rounded-xl ring-1 ring-slate-200">
-      <header className="flex items-start gap-3 px-4 py-3 border-b border-slate-100">
+    <section className="bg-white rounded-2xl ring-1 ring-slate-200 shadow-sm
+      hover:shadow-md transition-shadow duration-300 animate-rise">
+      <header className="flex items-start gap-3 px-4 py-3 border-b border-slate-100
+        bg-gradient-to-r from-slate-50/80 to-white rounded-t-2xl">
+        {icon ? <IconBubble icon={icon} tone={tone} size="sm" /> : (
+          <span className="mt-[3px] w-1.5 h-4 rounded-full bg-gradient-to-b from-amber-400
+            to-teal-500 shrink-0" aria-hidden />
+        )}
         <div className="min-w-0 flex-1">
-          <h3 className="text-[13px] font-black text-slate-800">{title}</h3>
+          <h3 className="text-[13.5px] font-black text-slate-800">{title}</h3>
           {subtitle && <p className="text-[11px] text-slate-500 mt-0.5">{subtitle}</p>}
         </div>
         {right}
@@ -119,29 +214,51 @@ export function Card({ title, subtitle, right, children }: {
 
 /* A ring showing one share. Used for "how full is this department" — a figure
    that is a proportion of a known whole, which a bar on its own cannot say. */
-export function Gauge({ value, label, hue = HUE.teal, size = 78 }: {
+export function Gauge({ value, label, hue = HUE.teal, size = 120 }: {
   value: number | null; label: string; hue?: string; size?: number;
 }) {
+  /* The ring caps at 100%, the printed number does not: a department at 112%
+     shows a full ring and says 112%. */
   const pct = Math.max(0, Math.min(100, value ?? 0));
-  const r = (size - 10) / 2;
+  const stroke = Math.round(size / 9);
+  const r = (size - stroke - 4) / 2;
   const c = 2 * Math.PI * r;
+  const [drawn, setDrawn] = useState(0);
+  useEffect(() => {
+    const t = setTimeout(() => setDrawn(pct), 60);
+    return () => clearTimeout(t);
+  }, [pct]);
+  const gid = useId().replace(/:/g, '');
   return (
-    <div className="flex flex-col items-center gap-1">
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img"
-        aria-label={`${label}: ${value == null ? 'not known' : `${pct}%`}`}>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#e2e8f0" strokeWidth="6" />
-        {value != null && (
-          <circle
-            cx={size / 2} cy={size / 2} r={r} fill="none" stroke={hue} strokeWidth="6"
-            strokeLinecap="round" strokeDasharray={`${(pct / 100) * c} ${c}`}
-            transform={`rotate(-90 ${size / 2} ${size / 2})`}
-          />
-        )}
-        <text x={size / 2} y={size / 2 + 5} textAnchor="middle"
-          className="fill-slate-900 font-black" style={{ fontSize: 17 }}>
-          {value == null ? '—' : `${pct}%`}
-        </text>
-      </svg>
+    <div className="flex flex-col items-center gap-1.5">
+      <div className="relative" style={{ width: size, height: size }}>
+        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img"
+          aria-label={`${label}: ${value == null ? 'not known' : `${value}%`}`}>
+          <defs>
+            <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor={hue} stopOpacity="0.55" />
+              <stop offset="100%" stopColor={hue} />
+            </linearGradient>
+          </defs>
+          <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#f1f5f9"
+            strokeWidth={stroke} />
+          {value != null && drawn > 0 && (
+            <circle
+              cx={size / 2} cy={size / 2} r={r} fill="none" stroke={`url(#${gid})`}
+              strokeWidth={stroke} strokeLinecap="round"
+              strokeDasharray={`${(drawn / 100) * c} ${c}`}
+              transform={`rotate(-90 ${size / 2} ${size / 2})`}
+              style={{ transition: 'stroke-dasharray 1.1s cubic-bezier(0.22, 1, 0.36, 1)' }}
+            />
+          )}
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <span className="font-black text-slate-900 tabular-nums leading-none"
+            style={{ fontSize: Math.round(size / 4.6) }}>
+            {value == null ? '—' : <><CountUp value={value} />%</>}
+          </span>
+        </div>
+      </div>
       <span className="text-[10.5px] font-bold uppercase tracking-wide text-slate-500">{label}</span>
     </div>
   );
@@ -160,9 +277,9 @@ export function BarRow({ label, value, max, hue = HUE.teal, suffix = '', note }:
           <span className="truncate text-[12px] font-semibold text-slate-700">{label}</span>
           {note && <span className="text-[10.5px] text-slate-400 shrink-0">{note}</span>}
         </div>
-        <div className="mt-1 h-[7px] rounded-full bg-slate-100 overflow-hidden">
-          <div className="h-full rounded-full transition-[width] duration-500"
-            style={{ width: `${width}%`, background: hue }} />
+        <div className="mt-1 h-[9px] rounded-full bg-slate-100 overflow-hidden shadow-inner">
+          <div className="h-full rounded-full transition-[width] duration-500 animate-grow-x"
+            style={{ width: `${width}%`, background: `linear-gradient(90deg, ${hue}b3, ${hue})` }} />
         </div>
       </div>
       <span className="text-[12.5px] font-black tabular-nums text-slate-900">
@@ -182,14 +299,15 @@ export function PlanBar({ sanctioned, extra, actual, max }: {
   return (
     <div className="space-y-[3px]" aria-hidden>
       <div className="h-[7px] rounded-full bg-slate-100 overflow-hidden flex">
-        <div className="h-full" style={{ width: w(sanctioned), background: HUE.slate }} />
+        <div className="h-full animate-grow-x" style={{ width: w(sanctioned), background: HUE.slate }} />
         {extra > 0 && (
           <div className="h-full border-l-2 border-white"
             style={{ width: w(extra), background: HUE.violet }} />
         )}
       </div>
       <div className="h-[7px] rounded-full bg-slate-100 overflow-hidden">
-        <div className="h-full rounded-full" style={{ width: w(actual), background: HUE.teal }} />
+        <div className="h-full rounded-full animate-grow-x"
+          style={{ width: w(actual), background: HUE.teal }} />
       </div>
     </div>
   );
@@ -269,8 +387,13 @@ export function Trend({ data }: { data: { month: string; raised: number }[] }) {
 
 export function Empty({ children }: { children: ReactNode }) {
   return (
-    <div className="rounded-xl border border-dashed border-slate-200 px-4 py-8 text-center">
-      <p className="text-[12.5px] text-slate-500">{children}</p>
+    <div className="rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/50 px-4 py-8
+      text-center animate-fade">
+      <span className="mx-auto mb-2 w-11 h-11 rounded-2xl bg-white ring-1 ring-slate-200 shadow-sm
+        inline-flex items-center justify-center text-slate-400 animate-float" aria-hidden>
+        <Search className="w-5 h-5" />
+      </span>
+      <p className="text-[12.5px] font-semibold text-slate-500">{children}</p>
     </div>
   );
 }
@@ -283,49 +406,157 @@ export function Empty({ children }: { children: ReactNode }) {
  * took a minute of reading to answer. The ground stays light: a dark slab in
  * the middle of the shell's content area reads as a different product, which
  * the Plant Manpower dashboard had to be rebuilt once to learn. */
-export function Hero({ figure, unit, label, note, tone = HUE.teal, stats, right }: {
+export function Hero({ figure, unit, label, note, tone = HUE.teal, stats, right, mood, children }: {
   figure: string | number; unit?: string; label: string; note?: string; tone?: string;
-  stats?: { label: string; value: string | number; hint?: string }[];
+  stats?: { label: string; value: string | number; hint?: string;
+    icon?: React.ComponentType<{ className?: string }>; tone?: string }[];
   right?: ReactNode;
+  /* One line in plain words saying what the figure means — "you can still
+     hire 13 people" — for somebody who does not read dashboards. */
+  mood?: { icon: React.ComponentType<{ className?: string }>; text: string };
+  /* Anything drawn under the figure, such as the PeopleMeter. */
+  children?: ReactNode;
 }) {
+  const look = lookFromHex(tone);
   return (
-    <section className="relative overflow-hidden rounded-2xl ring-1 ring-slate-200 bg-white">
-      {/* A hairline of the accent rather than a filled panel — it marks the
-          band without spending the one bold colour on the whole width. */}
-      <div className="absolute inset-x-0 top-0 h-[3px]" style={{ background: tone }} />
-      <div className="bg-gradient-to-br from-white via-white to-slate-50/80 px-5 pt-5 pb-4">
-        <div className="flex flex-wrap items-end gap-x-8 gap-y-4">
-          <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500">
+    <section className="relative overflow-hidden rounded-3xl ring-1 ring-slate-200 bg-white
+      shadow-[0_18px_50px_-24px_rgba(15,23,42,0.35)] animate-pop">
+      {/* Soft colour drifting in two corners and a faint dot field: light
+          ground still, but alive. Decorative, so hidden from readers. */}
+      <div aria-hidden className="pointer-events-none absolute inset-0">
+        <div className="absolute -top-28 left-1/3 w-72 h-72 rounded-full blur-3xl opacity-[0.18]
+          animate-aurora" style={{ background: tone }} />
+        <div className="absolute -bottom-28 right-10 w-80 h-80 rounded-full blur-3xl opacity-25
+          bg-amber-300 animate-aurora-slow" />
+        <div className="absolute inset-0 dotfield opacity-60" />
+      </div>
+      <div className="absolute inset-x-0 top-0 h-1" style={{
+        background: `linear-gradient(90deg, ${tone}, #f59e0b)` }} />
+      <div className="relative px-5 sm:px-6 pt-6 pb-5">
+        <div className="flex flex-wrap items-start gap-x-8 gap-y-5">
+          <div className="min-w-0 flex-1 basis-[340px]">
+            <p className={`inline-flex items-center gap-1.5 rounded-full bg-white/80 ring-1
+              ring-slate-200 px-2.5 py-1 text-[10.5px] font-black uppercase tracking-[0.1em]
+              ${look.text} shadow-sm`}>
+              <span className="relative flex w-2 h-2">
+                <span className="absolute inset-0 rounded-full animate-ping opacity-60"
+                  style={{ background: tone }} />
+                <span className="relative w-2 h-2 rounded-full" style={{ background: tone }} />
+              </span>
               {label}
             </p>
-            <p className="mt-1 flex items-baseline gap-1.5">
-              <span className="text-[44px] leading-none font-black tracking-tight text-slate-900
-                tabular-nums">{figure}</span>
-              {unit && <span className="text-[13px] font-bold text-slate-400">{unit}</span>}
+            <p className="mt-3 flex items-baseline gap-2 flex-wrap">
+              <span className="text-[60px] leading-none font-black tracking-tight tabular-nums
+                bg-clip-text text-transparent"
+                style={{ backgroundImage: `linear-gradient(135deg, #0f172a 30%, ${tone})` }}>
+                <CountUp value={figure} ms={1200} />
+              </span>
+              {unit && <span className="text-[15px] font-bold text-slate-400">{unit}</span>}
             </p>
-            {note && <p className="mt-1.5 text-[11.5px] text-slate-500 max-w-[46ch]">{note}</p>}
+            {mood && (
+              <p className={`mt-3 inline-flex items-center gap-2 rounded-xl px-3 py-2
+                text-[13.5px] font-black ${look.soft} ${look.text} ring-1 ring-white shadow-sm`}>
+                <mood.icon className="w-4.5 h-4.5" />{mood.text}
+              </p>
+            )}
+            {note && <p className="mt-2.5 text-[11.5px] text-slate-500 max-w-[58ch]">{note}</p>}
+            {children && <div className="mt-4">{children}</div>}
           </div>
-          <div className="flex-1" />
           {stats && stats.length > 0 && (
-            <dl className="flex flex-wrap gap-x-7 gap-y-3">
-              {stats.map((s) => (
-                <div key={s.label} className="min-w-[72px]">
-                  <dt className="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">
-                    {s.label}
-                  </dt>
-                  <dd className="text-[19px] font-black text-slate-800 tabular-nums leading-tight">
-                    {s.value}
-                  </dd>
-                  {s.hint && <dd className="text-[10.5px] text-slate-400">{s.hint}</dd>}
-                </div>
-              ))}
+            <dl className="grid grid-cols-2 gap-2.5 w-full sm:w-auto sm:min-w-[360px] stagger">
+              {stats.map((s) => {
+                const Icon = s.icon;
+                const sl = lookOf(s.tone);
+                return (
+                  <div key={s.label} className="rounded-2xl bg-white/85 backdrop-blur-sm ring-1
+                    ring-slate-200 px-3.5 py-3 shadow-sm hover-lift">
+                    <dt className="flex items-center gap-2 text-[10.5px] font-bold uppercase
+                      tracking-wide text-slate-500">
+                      {Icon && (
+                        <span className={`w-6 h-6 rounded-lg inline-flex items-center
+                          justify-center bg-gradient-to-br ${sl.bubble} text-white shadow ${sl.shadow}`}>
+                          <Icon className="w-3.5 h-3.5" />
+                        </span>
+                      )}
+                      {s.label}
+                    </dt>
+                    <dd className="mt-1.5 text-[24px] font-black text-slate-900 tabular-nums leading-none">
+                      <CountUp value={s.value} />
+                    </dd>
+                    {s.hint && <dd className="mt-1 text-[10.5px] text-slate-400">{s.hint}</dd>}
+                  </div>
+                );
+              })}
             </dl>
           )}
           {right}
         </div>
       </div>
     </section>
+  );
+}
+
+/* People as people: a row of little figures, filled for who is here and
+ * outlined for the places still open, so "312 of 367" is something you see
+ * before you read it.
+ *
+ * **Each figure stands for a fixed number of people and the legend says
+ * which**, because forty figures cannot be 367 people one to one. Rounding is
+ * to the nearest figure and the exact counts are printed beside the row, so
+ * the picture never carries a number on its own. Over the allowed figure the
+ * extra figures are drawn in rose, past the end of the row, not squeezed in. */
+export function PeopleMeter({ here, allowed, slots = 40, hue = HUE.teal }: {
+  here: number; allowed: number; slots?: number; hue?: string;
+}) {
+  if (allowed <= 0 && here <= 0) return null;
+  const base = Math.max(allowed, 1);
+  const per = Math.max(1, Math.ceil(base / slots));
+  const total = Math.max(1, Math.round(base / per));
+  const filled = Math.min(total, Math.round(here / per));
+  const over = here > allowed ? Math.max(1, Math.round((here - allowed) / per)) : 0;
+  const open = Math.max(0, allowed - here);
+  return (
+    <div>
+      <div className="flex flex-wrap gap-[3px] max-w-[560px]" role="img"
+        aria-label={`${here} here of ${allowed} allowed`}>
+        {Array.from({ length: total + over }, (_, i) => {
+          const isOver = i >= total;
+          const on = isOver || i < filled;
+          return (
+            <PersonGlyph key={i} delay={i * 18}
+              colour={isOver ? HUE.rose : on ? hue : undefined} />
+          );
+        })}
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
+        <span className="inline-flex items-center gap-1.5">
+          <PersonGlyph colour={hue} still />{here} here
+        </span>
+        {open > 0 && (
+          <span className="inline-flex items-center gap-1.5">
+            <PersonGlyph still />{open} places still open
+          </span>
+        )}
+        {here > allowed && (
+          <span className="inline-flex items-center gap-1.5 text-rose-700 font-bold">
+            <PersonGlyph colour={HUE.rose} still />{here - allowed} over the number
+          </span>
+        )}
+        <span className="text-slate-400">each figure ≈ {per} {per === 1 ? 'person' : 'people'}</span>
+      </div>
+    </div>
+  );
+}
+
+function PersonGlyph({ colour, delay = 0, still }: { colour?: string; delay?: number; still?: boolean }) {
+  return (
+    <svg viewBox="0 0 12 16" className="w-[11px] h-[15px] shrink-0" aria-hidden
+      style={still ? undefined : { animation: `pop 0.45s cubic-bezier(0.22,1,0.36,1) ${delay}ms both` }}>
+      <circle cx="6" cy="3.4" r="2.9" fill={colour ?? 'none'}
+        stroke={colour ?? '#cbd5e1'} strokeWidth="1.1" />
+      <path d="M1 15.2c0-3.4 2.2-6.2 5-6.2s5 2.8 5 6.2z" fill={colour ?? 'none'}
+        stroke={colour ?? '#cbd5e1'} strokeWidth="1.1" strokeLinejoin="round" />
+    </svg>
   );
 }
 
@@ -344,7 +575,7 @@ export function Stack({ parts, total }: {
   if (sum <= 0) return <Empty>Nothing is sanctioned here yet.</Empty>;
   return (
     <div>
-      <div className="flex h-3 rounded-full overflow-hidden bg-slate-100">
+      <div className="flex h-4 rounded-full overflow-hidden bg-slate-100 shadow-inner animate-grow-x">
         {parts.filter((p) => p.value > 0).map((p, i) => (
           <div key={p.label} className={i ? 'border-l-2 border-white' : ''}
             style={{ width: `${(p.value / sum) * 100}%`, background: p.hue }}
@@ -506,7 +737,10 @@ export function Drawer({ open, title, subtitle, onClose, children, footer, chips
         style={{ animation: 'drawer-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both' }}
         className="relative w-full sm:max-w-[520px] h-full bg-white shadow-2xl
           ring-1 ring-slate-900/10 outline-none flex flex-col">
-        <header className="px-5 pt-5 pb-3 border-b border-slate-100">
+        <header className="relative px-5 pt-5 pb-3 border-b border-slate-100 bg-gradient-to-br
+          from-teal-50/70 via-white to-amber-50/60">
+          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-teal-500 to-amber-400"
+            aria-hidden />
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
               <h2 id={titleId} className="text-[16px] font-black tracking-tight text-slate-900">
@@ -548,8 +782,8 @@ export function Toolbar({ children, count, of, onClear, extra }: {
 }) {
   const narrowed = count != null && of != null && count !== of;
   return (
-    <div className="sticky top-0 z-20 -mx-1 px-1 py-2 bg-slate-50/85 backdrop-blur-sm
-      supports-[backdrop-filter]:bg-slate-50/70 rounded-xl">
+    <div className="sticky top-0 z-20 px-3 py-2 bg-white/95 backdrop-blur-md rounded-2xl
+      ring-1 ring-slate-200 shadow-[0_8px_24px_-16px_rgba(15,23,42,0.35)]">
       <div className="flex flex-wrap items-center gap-2">
         <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden />
         {children}
@@ -815,8 +1049,8 @@ export function Funnel({ steps }: {
                   <span className="text-[12px] font-semibold text-slate-700">{s.label}</span>
                   {s.note && <span className="text-[10.5px] text-slate-400">{s.note}</span>}
                 </div>
-                <div className="mt-1 h-[10px] rounded-full bg-slate-100 overflow-hidden">
-                  <div className="h-full rounded-full transition-[width] duration-700"
+                <div className="mt-1 h-[12px] rounded-full bg-slate-100 overflow-hidden shadow-inner">
+                  <div className="h-full rounded-full transition-[width] duration-700 animate-grow-x"
                     style={{ width: `${Math.max(1.5, (s.value / top) * 100)}%`, background: s.hue }} />
                 </div>
               </div>
@@ -838,7 +1072,7 @@ export function MiniBar({ value, max, hue = HUE.teal }: {
   return (
     <span className="inline-block w-full h-[6px] rounded-full bg-slate-100 overflow-hidden"
       aria-hidden>
-      <span className="block h-full rounded-full"
+      <span className="block h-full rounded-full animate-grow-x"
         style={{ width: `${max > 0 ? Math.min(100, Math.max(2, (value / max) * 100)) : 0}%`,
           background: hue }} />
     </span>

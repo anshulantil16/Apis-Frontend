@@ -695,6 +695,32 @@ Other rules the screens keep:
   with the department name — rather than inventing a second filter the server
   would have to learn. It is offered only with `view_people`.
 
+### The friendlier face (31-12-2026)
+
+Asked for so that somebody who never reads dashboards still enjoys opening it.
+Nothing about the data, the rights or the wording of the caveats changed.
+
+- **The header is `Welcome`** in `ManpowerPlanPage.tsx`: a greeting with the
+  person's first name, the same level / scope / rung chips, a drawn plant
+  (`PlantArt`, decorative SVG), and "n requests are waiting on you" as a
+  button that opens Requests filtered to `waiting`. Tabs are cards with a
+  three-word hint each (`TABS[].hint`).
+- **`PeopleMeter`** draws the Overview figure as rows of little people,
+  filled for who is here and outlined for open places. Each figure is a fixed
+  number of people and **the legend says how many** — never one-to-one past
+  ~40 — and the exact counts are printed beside it. Over the number spills
+  past the row in rose.
+- `Hero` takes an optional `mood` (one plain sentence saying what the figure
+  means) and icon + tone per stat. `Tile` reads the hue out of its old
+  `border-l-<hue>` class (`lookOf`) for its icon bubble, so callers did not
+  change. `Card` takes an optional `icon` / `tone`. Figures count up
+  (`CountUp`), which reduced-motion skips; strings render as they are.
+- The four department shapes are also big toggle tiles above the toolbar —
+  the same `shape` filter as the dropdown, counted over the whole scope.
+- **Departments open as cards by default** (Table is still one press away).
+- Gradients on bubbles and washes are decoration only. The chart hues are
+  still the validated four and nothing new encodes data in colour.
+
 ### The plan opens on one figure, not four tiles
 
 `Hero` in `ui.tsx` replaced the four equal cards at the top of the Overview.

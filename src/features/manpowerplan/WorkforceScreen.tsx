@@ -22,8 +22,7 @@
  * once; the row carries what is scanned and the drawer carries the rest. */
 import { useMemo, useState } from 'react';
 import {
-  AlarmClock, CalendarDays, CheckCircle2, Clock, DoorOpen, Download, Layers,
-  RefreshCw, Rows3, Search, UserX, Users,
+  AlarmClock, CalendarDays, CheckCircle2, Clock, DoorOpen, Download, Layers, PieChart, RefreshCw, Rows3, Search, UserX, Users,
 } from 'lucide-react';
 import type { Me, WorkerRow, WorkforceBoard } from './api';
 import {
@@ -204,7 +203,7 @@ export default function WorkforceScreen({
 
       {times && s && (
         <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
-          <Card title="When people arrived"
+          <Card icon={Clock} tone="teal" title="When people arrived"
             subtitle="Each column is a quarter of an hour. Hover one to read it.">
             <Histogram data={s.arrivals} mark="09:30" markLabel="shift starts" />
             <p className="mt-2 text-[11px] text-slate-500">
@@ -213,7 +212,7 @@ export default function WorkforceScreen({
                 : 'Nobody has punched out yet, so there is no time on site to average.'}
             </p>
           </Card>
-          <Card title="How the day stands"
+          <Card icon={PieChart} tone="violet" title="How the day stands"
             subtitle="Everybody in scope, by what the feed says about them right now.">
             <Donut centre={s.total} caption="in scope"
               parts={[

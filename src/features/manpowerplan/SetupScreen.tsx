@@ -13,7 +13,7 @@
  * needs to know before deciding whether a row is worth adding. */
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Check, Loader2, Search, ShieldCheck, Trash2, UserPlus, Users, X,
+  Check, Factory, KeyRound, Layers, Loader2, Network, Search, ShieldCheck, Trash2, UserPlus, Users, X,
 } from 'lucide-react';
 import {
   addRole, removeAccess, removeRole, saveAccess, searchPeople,
@@ -98,7 +98,7 @@ function LadderSetup({ departments, roles, onReload }: {
       {error && <Banner kind="error">{error}</Banner>}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Plant Head" subtitle="Signs for every department. More than one may be named.">
+        <Card icon={Factory} tone="teal" title="Plant Head" subtitle="Signs for every department. More than one may be named.">
           <PlantRung role="plant_head" people={departments.plantHead} may={may}
             onAdd={(id) => act(() => addRole('plant_head', id, null))}
             onRemove={(userId) => {
@@ -106,7 +106,7 @@ function LadderSetup({ departments, roles, onReload }: {
               return row ? act(() => removeRole(row.id)) : undefined;
             }} />
         </Card>
-        <Card title="HR" subtitle="The last rung, and the only one that records who has joined.">
+        <Card icon={Users} tone="violet" title="HR" subtitle="The last rung, and the only one that records who has joined.">
           <PlantRung role="hr" people={departments.hr} may={may}
             onAdd={(id) => act(() => addRole('hr', id, null))}
             onRemove={(userId) => {
@@ -116,7 +116,7 @@ function LadderSetup({ departments, roles, onReload }: {
         </Card>
       </div>
 
-      <Card title="Reporting Manager and HOD, department by department"
+      <Card icon={Network} tone="teal" title="Reporting Manager and HOD, department by department"
         subtitle="Naming somebody grants them the tool automatically — an approver who cannot open it can never approve.">
         <div className="overflow-x-auto overflow-y-hidden">
           <table className="w-full text-[12.5px]">
@@ -269,7 +269,7 @@ function RightsSetup({ me, access, departments, onReload }: {
 
   if (!access.canManage) {
     return (
-      <Card title="What you may do" subtitle="Set by an administrator.">
+      <Card icon={KeyRound} tone="amber" title="What you may do" subtitle="Set by an administrator.">
         <div className="space-y-2">
           <p className="text-[12.5px] text-slate-700">
             You are <strong>{me.levelLabel}</strong> over{' '}
@@ -319,7 +319,7 @@ function RightsSetup({ me, access, departments, onReload }: {
       </Banner>
       {error && <Banner kind="error">{error}</Banner>}
 
-      <Card title="What each level means"
+      <Card icon={Layers} tone="violet" title="What each level means"
         subtitle="Change a level and it reaches everybody who holds it. The ticks on a person are the exception, not the rule.">
         <div className="overflow-x-auto overflow-y-hidden">
           <table className="w-full text-[12px]">
