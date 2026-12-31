@@ -1235,3 +1235,38 @@ nominations had already gone could not be cleared of the rest — the button
 read "nothing to delete" over two full tables, which is half of the
 29-12-2026 "the resolution is not getting reset" report. `CycleRow` carries
 all three counts for exactly this.
+
+## Company Mailer (`src/features/mailer/`)
+
+One personally addressed mail to every employee, with the video attached.
+Granted separately (`AppKey.COMPANY_MAILER`, view id `company-mailer`).
+
+**Nothing on this page works out who gets the mail.** Every count, every
+warning and the preview arrive from `GET /api/broadcast/`, which is the same
+code the send reads - so the number above the button is the number that will
+go. There is no recipient list, no size limit and no notion of which
+addresses are company ones anywhere in this folder.
+
+- **One column in the order the job is done** - the video, the people, read
+  it first, send it. Tabs were the obvious alternative and are wrong: this is
+  done once, under time pressure, and every step has to be visible at the
+  moment somebody decides to press the button.
+- **The test send is the loudest control on the page.** Sending is once per
+  person and cannot be undone, so reading the real letter in your own inbox
+  is the only safety there is. It writes no log row, so it can be repeated.
+- **Send asks for the word typed out; Schedule does not.** They are guarded
+  differently on purpose - a schedule can be cleared right up to the moment,
+  a send cannot be recalled.
+- **The page polls only while `status === 'sending'`.** The run is on a
+  thread on the server, so the page is the only thing that knows to ask
+  again; when it is not running, it does not poll.
+- Dates go through `toLocalInput`, built field by field. **Never
+  `toISOString()`** - it converts to UTC, and in IST that returns the day
+  before for anything up to 05:30, which is exactly the window a New Year
+  mail is scheduled in.
+- The preview renders in a `sandbox=""` iframe. It is our own HTML, but it is
+  mail markup going into the page it is being composed on, and a sandbox
+  costs nothing.
+- Uploads go through `apiFetch` with a `FormData` body, which is why that
+  helper leaves `Content-Type` alone - setting it by hand drops the multipart
+  boundary and the server sees no file.
