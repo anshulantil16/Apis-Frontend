@@ -720,6 +720,17 @@ Nothing about the data, the rights or the wording of the caveats changed.
 - **Departments open as cards by default** (Table is still one press away).
 - Gradients on bubbles and washes are decoration only. The chart hues are
   still the validated four and nothing new encodes data in colour.
+- **Popups and forms share one kit in `ui.tsx`**: `Modal` takes an optional
+  `icon`; `FIELD` is the one input/select/textarea class; `Field`,
+  `FormStep` (numbered group that ticks when done), `ChoicePills` (a
+  handful of choices as pills, `role="radio"`), `NumberStepper`,
+  `PrimaryButton` / `GhostButton`. Use these rather than a new set of
+  classes, so every dialog in the tool keeps one look.
+- **Raise a request** is four `FormStep`s (where, who, how long, why), with a
+  live sentence of what will be sent and the four rungs drawn under it. The
+  ladder there is a picture of `Requisition.LADDER` only; the server still
+  decides who signs. Kind / shift / priority are pills, read from the list
+  payload, never hard-coded. Choosing Urgent turns the dialog rose.
 
 ### The plan opens on one figure, not four tiles
 

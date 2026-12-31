@@ -680,45 +680,199 @@ function useLayer(open: boolean, onClose: () => void) {
 
 const WIDTH = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl', xl: 'max-w-5xl' } as const;
 
-export function Modal({ open, title, subtitle, onClose, children, footer, size = 'md', tone }: {
+export function Modal({ open, title, subtitle, onClose, children, footer, size = 'md', tone, icon: Icon }: {
   open: boolean; title: string; subtitle?: string; onClose: () => void;
   children: ReactNode; footer?: ReactNode; size?: keyof typeof WIDTH; tone?: string;
+  /* A picture for the heading. Decorative; the title says it in words. */
+  icon?: React.ComponentType<{ className?: string }>;
 }) {
   const panel = useLayer(open, onClose);
   const titleId = useId();
   if (!open) return null;
+  const hue = tone ?? HUE.teal;
+  const look = lookFromHex(hue);
   return (
     <div className="fixed inset-0 z-[120] flex items-start sm:items-center justify-center
-      px-3 py-6 sm:p-6 bg-slate-900/40 backdrop-blur-[2px] animate-fade overflow-y-auto"
+      px-3 py-6 sm:p-6 bg-slate-900/45 backdrop-blur-[3px] animate-fade overflow-y-auto"
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId}
-        className={`animate-pop relative w-full ${WIDTH[size]} rounded-2xl bg-white
-          shadow-[0_32px_80px_-20px_rgba(15,23,42,0.45)] ring-1 ring-slate-900/10
-          outline-none my-auto`}>
-        <div className="absolute inset-x-0 top-0 h-[3px] rounded-t-2xl"
-          style={{ background: tone ?? HUE.teal }} />
-        <header className="flex items-start gap-3 px-5 pt-5 pb-3">
-          <div className="min-w-0 flex-1">
-            <h2 id={titleId} className="text-[15px] font-black tracking-tight text-slate-900">
-              {title}
-            </h2>
-            {subtitle && <p className="mt-0.5 text-[11.5px] text-slate-500">{subtitle}</p>}
+        className={`animate-pop relative w-full ${WIDTH[size]} rounded-3xl bg-white
+          shadow-[0_40px_100px_-24px_rgba(15,23,42,0.55)] ring-1 ring-slate-900/10
+          outline-none my-auto overflow-hidden`}>
+        <header className="relative overflow-hidden px-5 sm:px-6 pt-5 pb-4 border-b border-slate-100">
+          {/* colour drifting behind the heading, decoration only */}
+          <div aria-hidden className="pointer-events-none absolute inset-0">
+            <div className="absolute -top-16 -left-10 w-56 h-56 rounded-full blur-3xl opacity-25
+              animate-aurora" style={{ background: hue }} />
+            <div className="absolute -top-20 right-0 w-52 h-52 rounded-full blur-3xl opacity-20
+              bg-amber-300 animate-aurora-slow" />
+            <div className="absolute inset-0 dotfield opacity-40" />
           </div>
-          <button type="button" onClick={onClose} aria-label="Close"
-            className="shrink-0 -mt-1 -mr-1 p-1.5 rounded-lg text-slate-400 hover:bg-slate-100
-              hover:text-slate-700 transition-colors">
-            <X className="w-4 h-4" />
-          </button>
+          <div className="absolute inset-x-0 top-0 h-1"
+            style={{ background: `linear-gradient(90deg, ${hue}, #f59e0b)` }} />
+          <div className="relative flex items-start gap-3.5">
+            {Icon && (
+              <span className={`w-11 h-11 shrink-0 rounded-2xl inline-flex items-center
+                justify-center bg-gradient-to-br ${look.bubble} text-white shadow-lg ${look.shadow}
+                ring-1 ring-white/50 animate-pop`} aria-hidden>
+                <Icon className="w-5 h-5" />
+              </span>
+            )}
+            <div className="min-w-0 flex-1">
+              <h2 id={titleId} className="text-[17px] font-black tracking-tight text-slate-900">
+                {title}
+              </h2>
+              {subtitle && <p className="mt-0.5 text-[12px] text-slate-600">{subtitle}</p>}
+            </div>
+            <button type="button" onClick={onClose} aria-label="Close"
+              className="shrink-0 -mt-1 -mr-1 w-8 h-8 rounded-full inline-flex items-center
+                justify-center bg-white/80 ring-1 ring-slate-200 text-slate-500 shadow-sm
+                hover:text-slate-900 hover:rotate-90 transition-all duration-300">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </header>
-        <div className="px-5 pb-5 max-h-[68vh] overflow-y-auto">{children}</div>
+        <div className="px-5 sm:px-6 py-5 max-h-[66vh] overflow-y-auto">{children}</div>
         {footer && (
-          <footer className="flex flex-wrap items-center gap-2 px-5 py-3.5 border-t
-            border-slate-100 bg-slate-50/70 rounded-b-2xl">
+          <footer className="flex flex-wrap items-center gap-2 px-5 sm:px-6 py-4 border-t
+            border-slate-100 bg-gradient-to-r from-slate-50 to-white">
             {footer}
           </footer>
         )}
       </div>
     </div>
+  );
+}
+
+/* ───────────────────────── Form parts ─────────────────────────
+ *
+ * One look for every field in every popup, so the raise form, the budget
+ * correction and the confirms read as one product. Bigger targets than the
+ * old 1.5-padding boxes: these are filled in by people on the plant floor,
+ * often on a phone.
+ * ────────────────────────────────────────────────────────── */
+
+export const FIELD = 'w-full rounded-xl bg-white ring-1 ring-slate-200 px-3 py-2.5 text-[13px] '
+  + 'font-semibold text-slate-800 shadow-sm outline-none transition-shadow '
+  + 'placeholder:font-medium placeholder:text-slate-400 hover:ring-slate-300 '
+  + 'focus:ring-2 focus:ring-teal-500 focus:shadow-[0_0_0_4px_rgba(13,148,136,0.12)]';
+
+export function Field({ label, icon: Icon, hint, children }: {
+  label: string; icon?: React.ComponentType<{ className?: string }>;
+  hint?: ReactNode; children: ReactNode;
+}) {
+  return (
+    <label className="block">
+      <span className="flex items-center gap-1.5 text-[10.5px] font-black uppercase tracking-wide
+        text-slate-500">
+        {Icon && <Icon className="w-3.5 h-3.5 text-teal-600" />}{label}
+      </span>
+      <span className="block mt-1">{children}</span>
+      {hint && <span className="block mt-1 text-[10.5px] font-semibold text-slate-400">{hint}</span>}
+    </label>
+  );
+}
+
+/* A numbered group of fields — "1 · Where", "2 · Who" — so a long form reads
+   as four small questions. */
+export function FormStep({ n, title, done, children }: {
+  n: number; title: string; done?: boolean; children: ReactNode;
+}) {
+  return (
+    <section className="rounded-2xl ring-1 ring-slate-200 bg-gradient-to-br from-white to-slate-50/60
+      p-4 animate-rise">
+      <p className="flex items-center gap-2 text-[12.5px] font-black text-slate-800 mb-3">
+        <span className={`w-6 h-6 rounded-full inline-flex items-center justify-center text-[11px]
+          font-black transition-colors duration-300
+          ${done ? 'bg-teal-600 text-white' : 'bg-slate-200 text-slate-600'}`}>
+          {done ? <Check className="w-3.5 h-3.5" /> : n}
+        </span>
+        {title}
+      </p>
+      {children}
+    </section>
+  );
+}
+
+/* A short list of choices as pills rather than a dropdown: every option is
+   visible and one press picks it. For lists of a handful only. */
+export function ChoicePills<T extends string>({ value, onChange, options, label, tone = 'teal' }: {
+  value: T; onChange: (v: T) => void; label: string;
+  options: { value: T; label: string; icon?: React.ComponentType<{ className?: string }>;
+    tone?: LookName }[];
+  tone?: LookName;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1.5">
+      {options.map((o) => {
+        const on = value === o.value;
+        const look = LOOK[o.tone ?? tone];
+        return (
+          <button key={o.value} type="button" role="radio" aria-checked={on}
+            onClick={() => onChange(o.value)}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[12.5px]
+              font-bold transition-all duration-200
+              ${on ? `bg-gradient-to-br ${look.bubble} text-white shadow-md ${look.shadow} scale-[1.03]`
+                : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-slate-300 hover:bg-slate-50'}`}>
+            {o.icon && <o.icon className="w-3.5 h-3.5" />}{o.label}
+            {on && <Check className="w-3.5 h-3.5" />}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* − 3 + : a count you can set without the keyboard, and still type into. */
+export function NumberStepper({ value, onChange, min = 1, max = 999, label }: {
+  value: number; onChange: (n: number) => void; min?: number; max?: number; label: string;
+}) {
+  const set = (n: number) => onChange(Math.max(min, Math.min(max, Number.isFinite(n) ? n : min)));
+  const btn = 'w-10 h-10 rounded-xl inline-flex items-center justify-center text-[18px] font-black '
+    + 'ring-1 ring-slate-200 bg-white text-slate-700 shadow-sm hover:bg-slate-50 '
+    + 'active:scale-95 transition-transform disabled:opacity-30';
+  return (
+    <div className="inline-flex items-center gap-2">
+      <button type="button" className={btn} onClick={() => set(value - 1)} disabled={value <= min}
+        aria-label={`One fewer — ${label}`}>−</button>
+      <input type="number" min={min} max={max} value={value} aria-label={label}
+        onChange={(e) => set(Number(e.target.value))}
+        className="w-20 h-10 rounded-xl ring-2 ring-teal-500/60 bg-teal-50/60 text-center
+          text-[20px] font-black tabular-nums text-slate-900 outline-none
+          focus:ring-teal-600 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
+      <button type="button" className={btn} onClick={() => set(value + 1)} disabled={value >= max}
+        aria-label={`One more — ${label}`}>+</button>
+    </div>
+  );
+}
+
+export function PrimaryButton({ children, onClick, disabled, tone = 'teal', icon: Icon }: {
+  children: ReactNode; onClick: () => void; disabled?: boolean; tone?: LookName;
+  icon?: React.ComponentType<{ className?: string }>;
+}) {
+  const look = LOOK[tone];
+  return (
+    <button type="button" onClick={onClick} disabled={disabled}
+      className={`group inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-[13px]
+        font-black text-white bg-gradient-to-br ${look.bubble} shadow-lg ${look.shadow}
+        hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0 transition-all
+        disabled:opacity-40 disabled:shadow-none disabled:translate-y-0 disabled:cursor-not-allowed`}>
+      {Icon && <Icon className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />}
+      {children}
+    </button>
+  );
+}
+
+export function GhostButton({ children, onClick, disabled }: {
+  children: ReactNode; onClick: () => void; disabled?: boolean;
+}) {
+  return (
+    <button type="button" onClick={onClick} disabled={disabled}
+      className="rounded-xl ring-1 ring-slate-200 bg-white px-4 py-2.5 text-[13px] font-bold
+        text-slate-600 shadow-sm hover:bg-slate-50 hover:text-slate-900 transition-colors
+        disabled:opacity-40">
+      {children}
+    </button>
   );
 }
 

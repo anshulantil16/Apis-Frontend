@@ -25,7 +25,8 @@ import {
 import { getRoster, saveBudgetLine } from './api';
 import type { DeptRow, Me, Overview, Roster, RosterDept, SubDeptLine } from './api';
 import {
-  Banner, Card, Chip, Donut, Drawer, Empty, Gauge, Hero, HUE, MiniBar, Modal, PeopleMeter, Picker,
+  Banner, Card, Chip, Donut, Drawer, Empty, FIELD, Gauge, GhostButton, Hero, HUE, MiniBar, Modal,
+  PeopleMeter, Picker, PrimaryButton,
   PlanBar, SearchBox, Segmented, SortHead, Stack, Tile, Toggle, Toolbar, useSort,
 } from './ui';
 
@@ -808,22 +809,16 @@ function BudgetModal({ line, onDone, onClose }: {
   }
 
   return (
-    <Modal open size="md" tone={HUE.amber} onClose={onClose}
+    <Modal open size="md" tone={HUE.amber} icon={Pencil} onClose={onClose}
       title={`Correct the signed figure — ${line.subDept}`}
       subtitle="For a transcription error against the signed sheet. Granting extra people is a request, not an edit here."
       footer={(
         <>
-          <button type="button" onClick={save}
-            disabled={saving || reason.trim().length < 5 || !changed}
-            className="rounded-lg bg-slate-900 px-3.5 py-2 text-[12.5px] font-bold text-white
-              hover:bg-slate-800 disabled:opacity-40">
+          <PrimaryButton onClick={save} tone="amber" icon={BadgeCheck}
+            disabled={saving || reason.trim().length < 5 || !changed}>
             {saving ? 'Saving…' : 'Save the correction'}
-          </button>
-          <button type="button" onClick={onClose}
-            className="rounded-lg ring-1 ring-slate-200 bg-white px-3.5 py-2 text-[12.5px]
-              font-bold text-slate-600 hover:bg-slate-50">
-            Cancel
-          </button>
+          </PrimaryButton>
+          <GhostButton onClick={onClose}>Cancel</GhostButton>
           {!changed && (
             <span className="text-[11.5px] text-slate-400">Nothing has been changed yet.</span>
           )}
@@ -840,10 +835,8 @@ function BudgetModal({ line, onDone, onClose }: {
                 {c.label}
                 <input type="number" min={0} value={now}
                   onChange={(e) => setValues({ ...values, [c.key]: Number(e.target.value) })}
-                  className={`block w-full mt-0.5 rounded-lg ring-1 px-2.5 py-1.5
-                    text-[13px] font-semibold tabular-nums text-slate-800 outline-none
-                    focus:ring-2 focus:ring-slate-400
-                    ${now !== was ? 'ring-amber-400 bg-amber-50/60' : 'ring-slate-200'}`} />
+                  className={`${FIELD} block mt-1 tabular-nums
+                    ${now !== was ? '!ring-2 !ring-amber-400 !bg-amber-50/70' : ''}`} />
                 {now !== was && (
                   <span className="block mt-0.5 text-[10px] font-bold text-amber-700 normal-case">
                     was {was}
@@ -867,9 +860,7 @@ function BudgetModal({ line, onDone, onClose }: {
           Why is the signed figure changing?
           <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2}
             placeholder="e.g. Transcription error against the signed sheet, page 4."
-            className="block w-full mt-0.5 rounded-lg ring-1 ring-slate-200 px-2.5 py-2
-              text-[12.5px] font-medium text-slate-800 outline-none focus:ring-2
-              focus:ring-slate-400 normal-case" />
+            className={`${FIELD} block mt-1 normal-case tracking-normal`} />
           <span className="block mt-1 text-[10.5px] font-semibold text-slate-400 normal-case">
             Written to the activity log beside the old and new values. At least five characters.
           </span>
