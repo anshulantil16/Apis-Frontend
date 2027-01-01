@@ -17,7 +17,9 @@
  * And these counts are of the intranet directory, which is the on-roll
  * population — most of the 271 contract workers in the signed budget have no
  * account at all. The figure is therefore a floor, and the panel says it. */
-import { CalendarClock, HelpCircle, UserPlus } from 'lucide-react';
+import {
+  Award, CalendarClock, CalendarDays, HelpCircle, TrendingUp, UserPlus,
+} from 'lucide-react';
 import type { Movement } from './api';
 import { Banner, BarRow, Card, Chip, dmy, Empty, Hero, HUE, Spark } from './ui';
 
@@ -79,7 +81,7 @@ export default function MovementScreen({ data }: { data: Movement }) {
       )}
 
       <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
-        <Card title="Joiners, month by month"
+        <Card icon={CalendarDays} tone="violet" title="Joiners, month by month"
           subtitle="The month each person’s record says they started.">
           <Spark data={months} hue={HUE.violet} />
           <p className="mt-3 flex items-start gap-1.5 text-[11px] text-slate-500">
@@ -89,7 +91,7 @@ export default function MovementScreen({ data }: { data: Movement }) {
           </p>
         </Card>
 
-        <Card title="How long people have been here"
+        <Card icon={Award} tone="teal" title="How long people have been here"
           subtitle="Everybody on the roll in scope today, by tenure.">
           {data.people === 0 ? (
             <Empty>Nobody in scope has a joining date on record.</Empty>
@@ -111,7 +113,7 @@ export default function MovementScreen({ data }: { data: Movement }) {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Which departments grew"
+        <Card icon={TrendingUp} tone="teal" title="Which departments grew"
           subtitle={`Joiners over the last ${data.monthsCovered} months.`}>
           {data.byDepartment.length === 0 ? (
             <Empty>Nobody has joined a department in scope over this window.</Empty>
@@ -125,7 +127,7 @@ export default function MovementScreen({ data }: { data: Movement }) {
           )}
         </Card>
 
-        <Card title="Most recent joiners" subtitle="Newest first.">
+        <Card icon={UserPlus} tone="amber" title="Most recent joiners" subtitle="Newest first.">
           {data.recent.length === 0 ? (
             <Empty>Nobody has joined in scope over this window.</Empty>
           ) : (

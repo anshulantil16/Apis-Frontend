@@ -629,6 +629,13 @@ extra-time figure. The "Extra time" popup needs a completed shift — early
 minutes alone on a short day are not "stayed extra". The backend's
 `my-punch/` returns the same `shiftStart` / `earlyMinutes`.
 
+## Identity Card QR (`src/features/home/idCardDraw.ts`)
+
+**The QR is `qrText()`**, the one source for every card (own card, HR view,
+editor, PDF): company, name, code, department, the return-if-found address,
+and last the website `COMPANY_URL` (https://apisindia.com/en, asked for on
+31-12-2026). Keep it short - every line makes the code denser on a 54 mm card.
+
 ## Manpower Planning (`src/features/manpowerplan/`)
 
 Sanctioned headcount, who is actually on the floor, and the requests to go
@@ -694,6 +701,43 @@ Other rules the screens keep:
   people", which switches tab and seeds the board's existing debounced search
   with the department name — rather than inventing a second filter the server
   would have to learn. It is offered only with `view_people`.
+
+### The friendlier face (31-12-2026)
+
+Asked for so that somebody who never reads dashboards still enjoys opening it.
+Nothing about the data, the rights or the wording of the caveats changed.
+
+- **The header is `Welcome`** in `ManpowerPlanPage.tsx`: a greeting with the
+  person's first name, the same level / scope / rung chips, a drawn plant
+  (`PlantArt`, decorative SVG), and "n requests are waiting on you" as a
+  button that opens Requests filtered to `waiting`. Tabs are cards with a
+  three-word hint each (`TABS[].hint`).
+- **`PeopleMeter`** draws the Overview figure as rows of little people,
+  filled for who is here and outlined for open places. Each figure is a fixed
+  number of people and **the legend says how many** — never one-to-one past
+  ~40 — and the exact counts are printed beside it. Over the number spills
+  past the row in rose.
+- `Hero` takes an optional `mood` (one plain sentence saying what the figure
+  means) and icon + tone per stat. `Tile` reads the hue out of its old
+  `border-l-<hue>` class (`lookOf`) for its icon bubble, so callers did not
+  change. `Card` takes an optional `icon` / `tone`. Figures count up
+  (`CountUp`), which reduced-motion skips; strings render as they are.
+- The four department shapes are also big toggle tiles above the toolbar —
+  the same `shape` filter as the dropdown, counted over the whole scope.
+- **Departments open as cards by default** (Table is still one press away).
+- Gradients on bubbles and washes are decoration only. The chart hues are
+  still the validated four and nothing new encodes data in colour.
+- **Popups and forms share one kit in `ui.tsx`**: `Modal` takes an optional
+  `icon`; `FIELD` is the one input/select/textarea class; `Field`,
+  `FormStep` (numbered group that ticks when done), `ChoicePills` (a
+  handful of choices as pills, `role="radio"`), `NumberStepper`,
+  `PrimaryButton` / `GhostButton`. Use these rather than a new set of
+  classes, so every dialog in the tool keeps one look.
+- **Raise a request** is four `FormStep`s (where, who, how long, why), with a
+  live sentence of what will be sent and the four rungs drawn under it. The
+  ladder there is a picture of `Requisition.LADDER` only; the server still
+  decides who signs. Kind / shift / priority are pills, read from the list
+  payload, never hard-coded. Choosing Urgent turns the dialog rose.
 
 ### The plan opens on one figure, not four tiles
 
@@ -1191,3 +1235,38 @@ nominations had already gone could not be cleared of the rest — the button
 read "nothing to delete" over two full tables, which is half of the
 29-12-2026 "the resolution is not getting reset" report. `CycleRow` carries
 all three counts for exactly this.
+
+## Company Mailer (`src/features/mailer/`)
+
+One personally addressed mail to every employee, with the video attached.
+Granted separately (`AppKey.COMPANY_MAILER`, view id `company-mailer`).
+
+**Nothing on this page works out who gets the mail.** Every count, every
+warning and the preview arrive from `GET /api/broadcast/`, which is the same
+code the send reads - so the number above the button is the number that will
+go. There is no recipient list, no size limit and no notion of which
+addresses are company ones anywhere in this folder.
+
+- **One column in the order the job is done** - the video, the people, read
+  it first, send it. Tabs were the obvious alternative and are wrong: this is
+  done once, under time pressure, and every step has to be visible at the
+  moment somebody decides to press the button.
+- **The test send is the loudest control on the page.** Sending is once per
+  person and cannot be undone, so reading the real letter in your own inbox
+  is the only safety there is. It writes no log row, so it can be repeated.
+- **Send asks for the word typed out; Schedule does not.** They are guarded
+  differently on purpose - a schedule can be cleared right up to the moment,
+  a send cannot be recalled.
+- **The page polls only while `status === 'sending'`.** The run is on a
+  thread on the server, so the page is the only thing that knows to ask
+  again; when it is not running, it does not poll.
+- Dates go through `toLocalInput`, built field by field. **Never
+  `toISOString()`** - it converts to UTC, and in IST that returns the day
+  before for anything up to 05:30, which is exactly the window a New Year
+  mail is scheduled in.
+- The preview renders in a `sandbox=""` iframe. It is our own HTML, but it is
+  mail markup going into the page it is being composed on, and a sandbox
+  costs nothing.
+- Uploads go through `apiFetch` with a `FormData` body, which is why that
+  helper leaves `Content-Type` alone - setting it by hand drops the multipart
+  boundary and the server sees no file.

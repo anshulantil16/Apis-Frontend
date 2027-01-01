@@ -13,7 +13,7 @@
  * needs to know before deciding whether a row is worth adding. */
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Check, Loader2, Search, ShieldCheck, Trash2, UserPlus, Users, X,
+  Check, Factory, KeyRound, Layers, Loader2, Network, Search, ShieldCheck, Trash2, UserPlus, Users, X,
 } from 'lucide-react';
 import {
   addRole, removeAccess, removeRole, saveAccess, searchPeople,
@@ -22,7 +22,7 @@ import type {
   AccessList, AccessRow, DepartmentRow, Departments, Level, Me, Person, Right, Role,
   RoleRow, Scope,
 } from './api';
-import { Banner, Card, Chip, Empty } from './ui';
+import { Banner, Card, Chip, Empty, FIELD, GhostButton, PrimaryButton } from './ui';
 
 export default function SetupScreen({ me, departments, roles, access, onReload }: {
   me: Me; departments: Departments;
@@ -98,7 +98,7 @@ function LadderSetup({ departments, roles, onReload }: {
       {error && <Banner kind="error">{error}</Banner>}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Plant Head" subtitle="Signs for every department. More than one may be named.">
+        <Card icon={Factory} tone="teal" title="Plant Head" subtitle="Signs for every department. More than one may be named.">
           <PlantRung role="plant_head" people={departments.plantHead} may={may}
             onAdd={(id) => act(() => addRole('plant_head', id, null))}
             onRemove={(userId) => {
@@ -106,7 +106,7 @@ function LadderSetup({ departments, roles, onReload }: {
               return row ? act(() => removeRole(row.id)) : undefined;
             }} />
         </Card>
-        <Card title="HR" subtitle="The last rung, and the only one that records who has joined.">
+        <Card icon={Users} tone="violet" title="HR" subtitle="The last rung, and the only one that records who has joined.">
           <PlantRung role="hr" people={departments.hr} may={may}
             onAdd={(id) => act(() => addRole('hr', id, null))}
             onRemove={(userId) => {
@@ -116,7 +116,7 @@ function LadderSetup({ departments, roles, onReload }: {
         </Card>
       </div>
 
-      <Card title="Reporting Manager and HOD, department by department"
+      <Card icon={Network} tone="teal" title="Reporting Manager and HOD, department by department"
         subtitle="Naming somebody grants them the tool automatically — an approver who cannot open it can never approve.">
         <div className="overflow-x-auto overflow-y-hidden">
           <table className="w-full text-[12.5px]">
@@ -229,13 +229,13 @@ function PersonPicker({ onPick, onCancel }: { onPick: (p: Person) => void; onCan
   }, [q]);
 
   return (
-    <div className="rounded-lg ring-1 ring-slate-200 bg-white p-2 w-[260px]">
+    <div className="rounded-2xl ring-1 ring-slate-200 bg-white p-2.5 w-[290px]
+      shadow-[0_18px_40px_-16px_rgba(15,23,42,0.35)] animate-pop">
       <div className="relative">
-        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2 top-1/2 -translate-y-1/2" />
+        <Search className="w-4 h-4 text-teal-600 absolute left-3 top-1/2 -translate-y-1/2" />
         <input autoFocus value={q} onChange={(e) => setQ(e.target.value)}
           placeholder="Name, number or department"
-          className="w-full rounded-lg ring-1 ring-slate-200 pl-7 pr-2 py-1 text-[12px]
-            font-medium text-slate-800" />
+          className={`${FIELD} pl-9`} />
       </div>
       <div className="mt-1.5 max-h-48 overflow-y-auto divide-y divide-slate-100">
         {busy && <p className="py-2 text-[11.5px] text-slate-400 flex items-center gap-1.5">
@@ -245,10 +245,18 @@ function PersonPicker({ onPick, onCancel }: { onPick: (p: Person) => void; onCan
         )}
         {rows.map((p) => (
           <button key={p.id} type="button" onClick={() => onPick(p)}
-            className="w-full text-left py-1.5 hover:bg-slate-50">
-            <span className="text-[12px] font-semibold text-slate-800">{p.name}</span>
-            <span className="block text-[10.5px] text-slate-400">
-              {[p.code, p.designation, p.department].filter(Boolean).join(' · ')}
+            className="w-full text-left py-2 px-1.5 rounded-xl flex items-center gap-2.5
+              hover:bg-teal-50/70 transition-colors">
+            <span className="w-8 h-8 shrink-0 rounded-full bg-gradient-to-br from-teal-400
+              to-violet-500 text-white text-[11px] font-black inline-flex items-center
+              justify-center shadow" aria-hidden>
+              {initials(p.name)}
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[12.5px] font-bold text-slate-800 truncate">{p.name}</span>
+              <span className="block text-[10.5px] text-slate-400 truncate">
+                {[p.code, p.designation, p.department].filter(Boolean).join(' · ')}
+              </span>
             </span>
           </button>
         ))}
@@ -269,7 +277,7 @@ function RightsSetup({ me, access, departments, onReload }: {
 
   if (!access.canManage) {
     return (
-      <Card title="What you may do" subtitle="Set by an administrator.">
+      <Card icon={KeyRound} tone="amber" title="What you may do" subtitle="Set by an administrator.">
         <div className="space-y-2">
           <p className="text-[12.5px] text-slate-700">
             You are <strong>{me.levelLabel}</strong> over{' '}
@@ -319,7 +327,7 @@ function RightsSetup({ me, access, departments, onReload }: {
       </Banner>
       {error && <Banner kind="error">{error}</Banner>}
 
-      <Card title="What each level means"
+      <Card icon={Layers} tone="violet" title="What each level means"
         subtitle="Change a level and it reaches everybody who holds it. The ticks on a person are the exception, not the rule.">
         <div className="overflow-x-auto overflow-y-hidden">
           <table className="w-full text-[12px]">
@@ -484,16 +492,14 @@ function AccessEditor({ row, access, departments, onSave, onCancel }: {
         <label className="text-[10.5px] font-bold uppercase tracking-wide text-slate-500">
           Level
           <select value={level} onChange={(e) => setLevel(e.target.value as Level)}
-            className="block mt-1 rounded-lg ring-1 ring-slate-200 px-2.5 py-1.5 text-[12.5px]
-              font-semibold text-slate-800 bg-white">
+            className={`${FIELD} block mt-1 !w-auto normal-case tracking-normal`}>
             {access.levels.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
           </select>
         </label>
         <label className="text-[10.5px] font-bold uppercase tracking-wide text-slate-500">
           Sees
           <select value={scope} onChange={(e) => setScope(e.target.value as Scope)}
-            className="block mt-1 rounded-lg ring-1 ring-slate-200 px-2.5 py-1.5 text-[12.5px]
-              font-semibold text-slate-800 bg-white">
+            className={`${FIELD} block mt-1 !w-auto normal-case tracking-normal`}>
             {access.scopes.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
           </select>
         </label>
@@ -567,24 +573,19 @@ function AccessEditor({ row, access, departments, onSave, onCancel }: {
         Note (optional)
         <input value={note} onChange={(e) => setNote(e.target.value)}
           placeholder="e.g. Covering Filling while the HOD is on leave."
-          className="block w-full mt-1 rounded-lg ring-1 ring-slate-200 px-2.5 py-1.5
-            text-[12.5px] font-medium text-slate-800 bg-white" />
+          className={`${FIELD} block mt-1 normal-case tracking-normal`} />
       </label>
 
       <div className="flex gap-2">
-        <button type="button" disabled={!who}
+        <PrimaryButton disabled={!who} icon={ShieldCheck}
           onClick={() => who && onSave({
             userId: who.id, level, scope,
             departmentIds: scope === 'listed' ? depts : [],
             overrides, note,
-          })}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5
-            text-[12px] font-bold text-white hover:bg-slate-800 disabled:opacity-40">
-          <ShieldCheck className="w-3.5 h-3.5" />{row ? 'Save the change' : 'Give them access'}
-        </button>
-        <button type="button" onClick={onCancel}
-          className="rounded-lg ring-1 ring-slate-200 bg-white px-3 py-1.5 text-[12px]
-            font-bold text-slate-600">Cancel</button>
+          })}>
+          {row ? 'Save the change' : 'Give them access'}
+        </PrimaryButton>
+        <GhostButton onClick={onCancel}>Cancel</GhostButton>
       </div>
       <p className="text-[11px] text-slate-500 flex items-start gap-1.5">
         <Users className="w-3.5 h-3.5 shrink-0 mt-0.5" />
@@ -593,4 +594,10 @@ function AccessEditor({ row, access, departments, onSave, onCancel }: {
       </p>
     </div>
   );
+}
+
+/* "NEHA VERMA" → "NV". There are no employee photographs anywhere in this
+   system, so a picker shows initials and never implies a missing face. */
+function initials(name: string) {
+  return (name || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('');
 }

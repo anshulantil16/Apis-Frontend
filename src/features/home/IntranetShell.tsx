@@ -18,7 +18,7 @@ import { isWelcomePreview, markWelcomed } from './welcome';
 import {
   Search, Bell, ChevronDown, ChevronLeft, ChevronRight, Home as HomeIcon, Building2, Command, CornerDownLeft,
   HelpCircle, User, Network, ShieldCheck, HeartPulse, CalendarDays, Quote, X, LogOut, Crown, Images, Calculator, UserSearch, ClipboardList, BarChart3,
-  MessageSquare, Award, IdCard,
+  MessageSquare, Award, IdCard, Mails,
   Users, UsersRound, Landmark, MapPin, Mail, Phone, CalendarClock, Gift, UserCheck, Stamp, Factory,
 } from 'lucide-react';
 import {
@@ -38,7 +38,7 @@ import { useScrollRailHidden } from './scrollRailStore';
 
 /* Views the shell can highlight. 'home' plus every tool id, plus a couple of
    sub-views that live under a parent tool (approvals sits under letters). */
-export type ShellView = QuickAccessId | 'home' | 'offer-approvals' | 'apis-tree' | 'policies' | 'apis-wall' | 'talent-match' | 'ctc-calculator' | 'npd-tracker' | 'manpower-plan' | 'sign-ins' | 'nominations' | 'identity-cards' | 'insurance' | 'attendance' | 'manpower' | 'chat' | 'admin-console';
+export type ShellView = QuickAccessId | 'home' | 'offer-approvals' | 'apis-tree' | 'policies' | 'apis-wall' | 'talent-match' | 'ctc-calculator' | 'npd-tracker' | 'manpower-plan' | 'sign-ins' | 'nominations' | 'identity-cards' | 'company-mailer' | 'insurance' | 'attendance' | 'manpower' | 'chat' | 'admin-console';
 
 interface Props {
   active: ShellView;
@@ -780,6 +780,19 @@ export function IntranetShell({ active, onNavigate, children, subNav, title, sub
                                ? 'bg-white/10 text-amber-300 ring-1 ring-amber-500/30'
                                : 'text-amber-50/80 hover:bg-white/10 hover:text-white'}`}>
                   <IdCard className="w-3.5 h-3.5" />Identity Cards
+                </button>
+              )}
+
+              {/* Mails the whole company at once. The narrowest grant in the
+                  portal by intent -- one press reaches every employee from
+                  the company's own address and cannot be taken back. */}
+              {canOpen('company-mailer') && (
+                <button onClick={() => go('company-mailer')} title="Company Mailer — one personally addressed mail to every employee"
+                  className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[12px] font-bold transition-all
+                             ${active === 'company-mailer'
+                               ? 'bg-white/10 text-amber-300 ring-1 ring-amber-500/30'
+                               : 'text-amber-50/80 hover:bg-white/10 hover:text-white'}`}>
+                  <Mails className="w-3.5 h-3.5" />Company Mailer
                 </button>
               )}
 

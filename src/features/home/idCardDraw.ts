@@ -9,6 +9,8 @@ export interface Card {
 }
 
 export const COMPANY = 'APIS INDIA LIMITED';
+/* The company website, the last line of every card's QR code. */
+export const COMPANY_URL = 'https://apisindia.com/en';
 const OFFICE = ['18/32, EAST PATEL NAGAR, NEW DELHI-110008', 'CONTACT NO.: 011-43206650/66'];
 const INSTRUCTIONS = [
   'This Card Is The Property Of Apis India Ltd. & Must Be Carried At All Times While On Duty.',
@@ -221,7 +223,8 @@ export function drawBack(c: Card, qr: HTMLImageElement | null, sig: HTMLImageEle
 export function qrText(c: Card) {
   return [COMPANY, `Name: ${c.name}`, `Emp.Code: ${c.employeeCode}`,
     c.department ? `Dept: ${c.department}` : '',
-    'If found, please return to People & Culture, Apis India Ltd., 18/32 East Patel Nagar, New Delhi-110008. Tel 011-43206650']
+    'If found, please return to People & Culture, Apis India Ltd., 18/32 East Patel Nagar, New Delhi-110008. Tel 011-43206650',
+    COMPANY_URL]
     .filter(Boolean).join('\n');
 }
 

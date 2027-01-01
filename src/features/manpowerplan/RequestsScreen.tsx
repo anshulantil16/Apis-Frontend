@@ -17,16 +17,18 @@
  * IST that returns yesterday for anything before 05:30. */
 import { useMemo, useState } from 'react';
 import {
-  BellRing, CalendarX2, Check, CheckCircle2, ClipboardList, Clock, Download, Plus,
-  Timer, UserCheck, X, Zap,
+  ArrowRight, BellRing, Building2, CalendarDays, CalendarX2, Check, CheckCircle2, ClipboardList,
+  Clock, Download, Factory, MessageSquareText, Plus, RefreshCcw, Send, ShieldCheck, Sun, Timer,
+  UserCheck, UserPlus, Users, X, Zap,
 } from 'lucide-react';
 import {
   actOnRequisition, fillRequisition, raiseRequisition, remindRequisition, withdrawRequisition,
 } from './api';
 import type { DepartmentRow, Me, Requisition, RequisitionList, Step } from './api';
 import {
-  Banner, Card, Chip, Drawer, Empty, HUE, iso, KeyRow, Modal, Picker, SearchBox, since,
-  SortHead, Tile, Toolbar, useSort,
+  Banner, Card, ChoicePills, Chip, Drawer, Empty, Field, FIELD, FormStep, GhostButton, HUE, iso,
+  KeyRow, Modal, NumberStepper, Picker, PrimaryButton, SearchBox, since, SortHead, Tile, Toolbar,
+  useSort,
 } from './ui';
 
 const STATUS_TONE: Record<string, string> = {
@@ -435,8 +437,13 @@ function RequestDrawer({
         </div>
 
         {(r.canAct || r.canWithdraw || r.canFill || r.canRemind) && (
-          <div className="rounded-xl ring-1 ring-slate-200 p-3.5 space-y-3">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400">
+          <div className="rounded-2xl ring-1 ring-teal-100 bg-gradient-to-br from-teal-50/60
+            via-white to-amber-50/50 p-4 space-y-3 shadow-sm">
+            <p className="flex items-center gap-2 text-[11px] font-black uppercase tracking-wide
+              text-teal-700">
+              <span className="w-6 h-6 rounded-lg bg-gradient-to-br from-teal-400 to-teal-600
+                text-white inline-flex items-center justify-center shadow">
+                <CheckCircle2 className="w-3.5 h-3.5" /></span>
               What you can do
             </p>
 
@@ -444,22 +451,17 @@ function RequestDrawer({
               <>
                 <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2}
                   placeholder="A note — required if you are rejecting it"
-                  className="w-full rounded-lg ring-1 ring-slate-200 px-2.5 py-2
-                    text-[12.5px] font-medium text-slate-800 outline-none
-                    focus:ring-2 focus:ring-slate-400" />
+                  className={FIELD} />
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" disabled={busy}
+                  <PrimaryButton disabled={busy} icon={Check}
                     onClick={() => run(() => actOnRequisition(r.id, 'approved', note),
-                      `${r.number} approved as ${r.stageLabel}. The next rung has been mailed.`)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600
-                      px-3 py-1.5 text-[12px] font-bold text-white hover:bg-emerald-700
-                      disabled:opacity-40">
-                    <Check className="w-3.5 h-3.5" />Approve as {r.stageLabel}
-                  </button>
+                      `${r.number} approved as ${r.stageLabel}. The next rung has been mailed.`)}>
+                    Approve as {r.stageLabel}
+                  </PrimaryButton>
                   <button type="button" disabled={busy || note.trim().length < 3}
                     onClick={() => setConfirm('reject')}
-                    className="inline-flex items-center gap-1.5 rounded-lg ring-1 ring-rose-200
-                      bg-rose-50 px-3 py-1.5 text-[12px] font-bold text-rose-700
+                    className="inline-flex items-center gap-1.5 rounded-xl ring-1 ring-rose-200
+                      bg-rose-50 px-4 py-2.5 text-[13px] font-bold text-rose-700 shadow-sm
                       hover:bg-rose-100 disabled:opacity-40">
                     <X className="w-3.5 h-3.5" />Reject
                   </button>
@@ -500,19 +502,14 @@ function RequestDrawer({
                     How many have joined?
                     <input type="number" min={0} max={r.count} value={filled}
                       onChange={(e) => setFilled(e.target.value)}
-                      className="block w-24 mt-0.5 rounded-lg ring-1 ring-slate-200 px-2 py-1.5
-                        text-[13px] font-semibold tabular-nums text-slate-800" />
+                      className={`${FIELD} block !w-24 mt-1 tabular-nums`} />
                   </label>
-                  <button type="button" disabled={busy}
+                  <PrimaryButton disabled={busy} icon={UserCheck} tone="violet"
                     onClick={() => run(() => fillRequisition(r.id, Number(filled)),
-                      `Recorded ${filled} of ${r.count} as joined. ${r.raisedBy || 'The raiser'} has been told.`)}
-                    className="rounded-lg bg-slate-900 px-3 py-1.5 text-[12px] font-bold
-                      text-white disabled:opacity-40">
+                      `Recorded ${filled} of ${r.count} as joined. ${r.raisedBy || 'The raiser'} has been told.`)}>
                     Record it
-                  </button>
-                  <button type="button" onClick={() => setShowFill(false)}
-                    className="rounded-lg ring-1 ring-slate-200 px-3 py-1.5 text-[12px]
-                      font-bold text-slate-600">Cancel</button>
+                  </PrimaryButton>
+                  <GhostButton onClick={() => setShowFill(false)}>Cancel</GhostButton>
                   <p className="w-full text-[11px] text-slate-500">
                     Up to the {r.count} that were approved. More than that needs another request.
                   </p>
@@ -546,44 +543,38 @@ function RequestDrawer({
 
       {/* Both of these end something other people are waiting on, and both
           were a single unguarded press before. */}
-      <Modal open={confirm === 'reject'} size="sm" tone={HUE.rose}
+      <Modal open={confirm === 'reject'} size="sm" tone={HUE.rose} icon={X}
         onClose={() => setConfirm(null)} title={`Reject ${r.number}?`}
         subtitle={`${r.raisedBy || 'The raiser'} is told straight away, and the request stops here.`}
         footer={(
           <>
-            <button type="button" disabled={busy}
-              onClick={() => { setConfirm(null); run(() => actOnRequisition(r.id, 'rejected', note), `${r.number} rejected. ${r.raisedBy || 'The raiser'} has been told.`); }}
-              className="rounded-lg bg-rose-600 px-3.5 py-2 text-[12.5px] font-bold text-white
-                hover:bg-rose-700 disabled:opacity-40">
+            <PrimaryButton disabled={busy} tone="rose" icon={X}
+              onClick={() => { setConfirm(null); run(() => actOnRequisition(r.id, 'rejected', note), `${r.number} rejected. ${r.raisedBy || 'The raiser'} has been told.`); }}>
               Yes, reject it
-            </button>
-            <button type="button" onClick={() => setConfirm(null)}
-              className="rounded-lg ring-1 ring-slate-200 bg-white px-3.5 py-2 text-[12.5px]
-                font-bold text-slate-600 hover:bg-slate-50">Keep it open</button>
+            </PrimaryButton>
+            <GhostButton onClick={() => setConfirm(null)}>Keep it open</GhostButton>
           </>
         )}>
         <p className="text-[12.5px] text-slate-700">
           They asked for {r.count} {r.count === 1 ? 'person' : 'people'} in {r.department}. Your
           note goes with it:
         </p>
-        <p className="mt-2 rounded-lg bg-slate-50 ring-1 ring-slate-200 px-3 py-2
-          text-[12.5px] text-slate-700">{note || '(nothing written)'}</p>
+        <p className="mt-2 rounded-xl bg-rose-50/60 ring-1 ring-rose-100 px-3.5 py-2.5
+          text-[12.5px] italic text-slate-700 border-l-4 border-rose-400">
+          {note || '(nothing written)'}</p>
       </Modal>
 
-      <Modal open={confirm === 'withdraw'} size="sm" onClose={() => setConfirm(null)}
+      <Modal open={confirm === 'withdraw'} size="sm" tone={HUE.amber} icon={CalendarX2}
+        onClose={() => setConfirm(null)}
         title={`Withdraw ${r.number}?`}
         subtitle="Everyone who was holding it is told it has gone. It cannot be put back."
         footer={(
           <>
-            <button type="button" disabled={busy}
-              onClick={() => { setConfirm(null); run(() => withdrawRequisition(r.id), `${r.number} withdrawn. Whoever was holding it has been told.`); }}
-              className="rounded-lg bg-slate-900 px-3.5 py-2 text-[12.5px] font-bold text-white
-                hover:bg-slate-800 disabled:opacity-40">
+            <PrimaryButton disabled={busy} tone="amber" icon={CalendarX2}
+              onClick={() => { setConfirm(null); run(() => withdrawRequisition(r.id), `${r.number} withdrawn. Whoever was holding it has been told.`); }}>
               Yes, withdraw it
-            </button>
-            <button type="button" onClick={() => setConfirm(null)}
-              className="rounded-lg ring-1 ring-slate-200 bg-white px-3.5 py-2 text-[12.5px]
-                font-bold text-slate-600 hover:bg-slate-50">Leave it running</button>
+            </PrimaryButton>
+            <GhostButton onClick={() => setConfirm(null)}>Leave it running</GhostButton>
           </>
         )}>
         <p className="text-[12.5px] text-slate-700">
@@ -630,13 +621,8 @@ function RaiseModal({ data, departments, onClose, onDone }: {
   if (!departments.length) {
     return (
       <Modal open size="sm" onClose={onClose} title="Nothing to raise against"
-        tone={HUE.amber}
-        footer={(
-          <button type="button" onClick={onClose}
-            className="rounded-lg bg-slate-900 px-3.5 py-2 text-[12.5px] font-bold text-white">
-            Close
-          </button>
-        )}>
+        tone={HUE.amber} icon={ClipboardList}
+        footer={<PrimaryButton onClick={onClose} tone="amber">Close</PrimaryButton>}>
         <p className="text-[12.5px] text-slate-700">
           There is no department in your scope to raise a request for. An administrator sets
           that under Setup › What people may do.
@@ -645,19 +631,23 @@ function RaiseModal({ data, departments, onClose, onDone }: {
     );
   }
 
+  const days = spanDays(form.fromDate, form.toDate);
+  const n = Number(form.count) || 0;
+  const reasonLen = form.justification.trim().length;
+  const kindLabel = data.kinds.find((k) => k.value === form.kind)?.label ?? form.kind;
+  const shiftLabel = data.shifts.find((x) => x.value === form.shift)?.label ?? form.shift;
+
   return (
-    <Modal open size="lg" onClose={onClose} title="Raise a manpower request"
+    <Modal open size="lg" onClose={onClose} title="Raise a manpower request" icon={UserPlus}
+      tone={form.priority === 'urgent' ? HUE.rose : HUE.teal}
       subtitle="It goes to the Reporting Manager, then the HOD, then the Plant Head, then HR. Each of them is mailed as it reaches them."
       footer={(
         <>
-          <button type="button" onClick={submit} disabled={!ready}
-            className="rounded-lg bg-slate-900 px-4 py-2 text-[12.5px] font-bold text-white
-              hover:bg-slate-800 disabled:opacity-40">
+          <PrimaryButton onClick={submit} disabled={!ready} icon={Send}
+            tone={form.priority === 'urgent' ? 'rose' : 'teal'}>
             {busy ? 'Sending…' : 'Send it up the ladder'}
-          </button>
-          <button type="button" onClick={onClose}
-            className="rounded-lg ring-1 ring-slate-200 bg-white px-3.5 py-2 text-[12.5px]
-              font-bold text-slate-600 hover:bg-slate-50">Cancel</button>
+          </PrimaryButton>
+          <GhostButton onClick={onClose}>Cancel</GhostButton>
           {short && (
             <span className="text-[11.5px] text-slate-400">
               The reason is what the four approvers read — at least ten characters.
@@ -668,79 +658,156 @@ function RaiseModal({ data, departments, onClose, onDone }: {
               The end date is before the start date.
             </span>
           )}
+          {ready && (
+            <span className="inline-flex items-center gap-1 text-[11.5px] font-bold text-teal-700">
+              <CheckCircle2 className="w-3.5 h-3.5" />Ready to send
+            </span>
+          )}
         </>
       )}>
-      <div className="space-y-3">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <Field label="Department">
-            <select value={form.departmentId}
-              onChange={(e) => setForm({ ...form, departmentId: Number(e.target.value), subDept: '' })}
-              className={input}>
-              {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-            </select>
-          </Field>
-          <Field label="Sub-department (optional)">
-            {dept && dept.subDepartments.length ? (
-              <select value={form.subDept}
-                onChange={(e) => setForm({ ...form, subDept: e.target.value })} className={input}>
-                <option value="">Not specified</option>
-                {dept.subDepartments.map((s) => <option key={s} value={s}>{s}</option>)}
+      <div className="space-y-3.5">
+        <FormStep n={1} title="Where are the people needed?" done={!!dept}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Department" icon={Building2}>
+              <select value={form.departmentId}
+                onChange={(e) => setForm({ ...form, departmentId: Number(e.target.value), subDept: '' })}
+                className={FIELD}>
+                {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
               </select>
-            ) : (
-              <input value={form.subDept}
-                onChange={(e) => setForm({ ...form, subDept: e.target.value })}
-                className={input} placeholder="e.g. Filling line 2" />
+            </Field>
+            <Field label="Sub-department (optional)" icon={Factory}>
+              {dept && dept.subDepartments.length ? (
+                <select value={form.subDept}
+                  onChange={(e) => setForm({ ...form, subDept: e.target.value })} className={FIELD}>
+                  <option value="">Not specified</option>
+                  {dept.subDepartments.map((x) => <option key={x} value={x}>{x}</option>)}
+                </select>
+              ) : (
+                <input value={form.subDept}
+                  onChange={(e) => setForm({ ...form, subDept: e.target.value })}
+                  className={FIELD} placeholder="e.g. Filling line 2" />
+              )}
+            </Field>
+          </div>
+        </FormStep>
+
+        <FormStep n={2} title="Who do you need?" done={n >= 1}>
+          <div className="grid gap-4 sm:grid-cols-[auto_minmax(0,1fr)] items-start">
+            <Field label="How many people" icon={Users}>
+              <NumberStepper value={n} label="How many people"
+                onChange={(v) => setForm({ ...form, count: v })} />
+            </Field>
+            <div className="space-y-3">
+              <Field label="Kind">
+                <ChoicePills value={form.kind} label="Kind"
+                  onChange={(v) => setForm({ ...form, kind: v })}
+                  options={data.kinds.map((k) => ({
+                    value: k.value, label: k.label,
+                    icon: k.value === 'replacement' ? RefreshCcw : UserPlus,
+                  }))} />
+              </Field>
+              <Field label="Shift" icon={Sun}>
+                <ChoicePills value={form.shift} label="Shift" tone="violet"
+                  onChange={(v) => setForm({ ...form, shift: v })}
+                  options={data.shifts.map((x) => ({ value: x.value, label: x.label }))} />
+              </Field>
+              <Field label="Priority">
+                <ChoicePills value={form.priority} label="Priority"
+                  onChange={(v) => setForm({ ...form, priority: v })}
+                  options={data.priorities.map((x) => ({
+                    value: x.value, label: x.label,
+                    icon: x.value === 'urgent' ? Zap : Clock,
+                    tone: x.value === 'urgent' ? 'rose' as const : 'slate' as const,
+                  }))} />
+              </Field>
+            </div>
+          </div>
+          {form.priority === 'urgent' && (
+            <div className="mt-3">
+              <Banner kind="warn">
+                Urgent puts the request at the top of everybody's list and marks the mail. It is
+                worth keeping rare — a queue where everything is urgent sorts by nothing.
+              </Banner>
+            </div>
+          )}
+        </FormStep>
+
+        <FormStep n={3} title="For how long?" done={!backwards}>
+          <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] items-end">
+            <Field label="Needed from" icon={CalendarDays}>
+              <input type="date" value={form.fromDate}
+                onChange={(e) => setForm({ ...form, fromDate: e.target.value })} className={FIELD} />
+            </Field>
+            <Field label="Needed to" icon={CalendarDays}>
+              <input type="date" value={form.toDate} min={form.fromDate}
+                onChange={(e) => setForm({ ...form, toDate: e.target.value })} className={FIELD} />
+            </Field>
+            <span className={`mb-0.5 inline-flex items-center justify-center rounded-xl px-3 py-2.5
+              text-[12.5px] font-black ring-1 whitespace-nowrap
+              ${backwards ? 'bg-rose-50 text-rose-700 ring-rose-200'
+                : 'bg-violet-50 text-violet-700 ring-violet-200'}`}>
+              {backwards ? 'dates are back to front' : `for ${days} day${days === 1 ? '' : 's'}`}
+            </span>
+          </div>
+        </FormStep>
+
+        <FormStep n={4} title="Why are the extra people needed?" done={!short}>
+          <Field label="The reason the approvers will read" icon={MessageSquareText}>
+            <textarea rows={3} value={form.justification}
+              onChange={(e) => setForm({ ...form, justification: e.target.value })}
+              placeholder="e.g. Festive season volumes on the filling line; two shifts from 1 January."
+              className={`${FIELD} resize-y`} />
+          </Field>
+          <div className="mt-2 flex items-center gap-2">
+            <span className="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+              <span className={`block h-full rounded-full transition-[width] duration-300
+                ${short ? 'bg-amber-400' : 'bg-teal-500'}`}
+                style={{ width: `${Math.min(100, (reasonLen / 10) * 100)}%` }} />
+            </span>
+            <span className={`text-[10.5px] font-bold tabular-nums
+              ${short ? 'text-amber-700' : 'text-teal-700'}`}>
+              {short ? `${10 - reasonLen} more character${10 - reasonLen === 1 ? '' : 's'}` : 'looks good'}
+            </span>
+          </div>
+        </FormStep>
+
+        {/* What will be sent, said once in a sentence, and where it goes. */}
+        <div className="rounded-2xl bg-gradient-to-br from-teal-50 via-white to-amber-50 ring-1
+          ring-teal-100 p-4">
+          <p className="text-[10.5px] font-black uppercase tracking-wide text-teal-700">
+            You are asking for
+          </p>
+          <p className="mt-1 text-[14px] font-bold text-slate-800 leading-snug">
+            <span className="text-[22px] font-black text-teal-700 tabular-nums">{n}</span>{' '}
+            {n === 1 ? 'person' : 'people'} · {kindLabel.toLowerCase()} · {shiftLabel}
+            {' '}in <b>{dept?.name ?? '—'}</b>{form.subDept ? ` (${form.subDept})` : ''}
+            {!backwards && <>, {dmyShort(form.fromDate)} → {dmyShort(form.toDate)}</>}
+            {form.priority === 'urgent' && (
+              <span className="ml-1.5 inline-flex items-center gap-1 rounded-full bg-rose-600
+                px-2 py-0.5 text-[10.5px] font-black text-white align-middle">
+                <Zap className="w-3 h-3" />URGENT</span>
             )}
-          </Field>
-          <Field label="How many people">
-            <input type="number" min={1} value={form.count}
-              onChange={(e) => setForm({ ...form, count: Number(e.target.value) })}
-              className={`${input} tabular-nums`} />
-          </Field>
-          <Field label="Kind">
-            <select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}
-              className={input}>
-              {data.kinds.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
-            </select>
-          </Field>
-          <Field label="Shift">
-            <select value={form.shift} onChange={(e) => setForm({ ...form, shift: e.target.value })}
-              className={input}>
-              {data.shifts.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-            </select>
-          </Field>
-          <Field label="Priority">
-            <select value={form.priority}
-              onChange={(e) => setForm({ ...form, priority: e.target.value })} className={input}>
-              {data.priorities.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-            </select>
-          </Field>
-          <Field label="Needed from">
-            <input type="date" value={form.fromDate}
-              onChange={(e) => setForm({ ...form, fromDate: e.target.value })} className={input} />
-          </Field>
-          <Field label="Needed to">
-            <input type="date" value={form.toDate} min={form.fromDate}
-              onChange={(e) => setForm({ ...form, toDate: e.target.value })} className={input} />
-          </Field>
+          </p>
+          <ol className="mt-3 flex flex-wrap items-center gap-1.5" aria-label="Who signs, in order">
+            {LADDER_PREVIEW.map((step, i) => (
+              <li key={step.label} className="inline-flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white ring-1
+                  ring-slate-200 pl-1 pr-2.5 py-1 text-[11px] font-bold text-slate-700 shadow-sm">
+                  <span className="w-5 h-5 rounded-full bg-gradient-to-br from-teal-400 to-teal-600
+                    text-white inline-flex items-center justify-center text-[10px] font-black">
+                    {i + 1}</span>
+                  <step.icon className="w-3.5 h-3.5 text-slate-400" />{step.label}
+                </span>
+                {i < LADDER_PREVIEW.length - 1 && (
+                  <ArrowRight className="w-3.5 h-3.5 text-slate-300" aria-hidden />
+                )}
+              </li>
+            ))}
+          </ol>
         </div>
 
-        {form.priority === 'urgent' && (
-          <Banner kind="warn">
-            Urgent puts the request at the top of everybody's list and marks the mail. It is
-            worth keeping rare — a queue where everything is urgent sorts by nothing.
-          </Banner>
-        )}
-
-        <Field label="Why are the extra people needed?">
-          <textarea rows={3} value={form.justification}
-            onChange={(e) => setForm({ ...form, justification: e.target.value })}
-            placeholder="e.g. Festive season volumes on the filling line; two shifts from 1 January."
-            className={input} />
-        </Field>
-
         {error && (
-          <p className="rounded-lg bg-rose-50 ring-1 ring-rose-200 px-3 py-2 text-[12px]
+          <p className="rounded-xl bg-rose-50 ring-1 ring-rose-200 px-3 py-2 text-[12px]
             font-semibold text-rose-700">{error}</p>
         )}
       </div>
@@ -748,14 +815,27 @@ function RaiseModal({ data, departments, onClose, onDone }: {
   );
 }
 
-const input = 'w-full rounded-lg ring-1 ring-slate-200 px-2.5 py-1.5 text-[12.5px] '
-  + 'font-medium text-slate-800 outline-none focus:ring-2 focus:ring-slate-400';
+/* The order is the server's (Requisition.LADDER); this is only its picture,
+   matching the sentence in the dialog's subtitle. */
+const LADDER_PREVIEW = [
+  { label: 'Reporting Manager', icon: UserCheck },
+  { label: 'HOD', icon: ShieldCheck },
+  { label: 'Plant Head', icon: Factory },
+  { label: 'HR', icon: Users },
+];
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <label className="block text-[10.5px] font-bold uppercase tracking-wide text-slate-500">
-      {label}
-      <span className="block mt-0.5 font-normal normal-case tracking-normal">{children}</span>
-    </label>
-  );
+/* Days from one yyyy-mm-dd to another, both counted. Parsed field by field
+   and compared in UTC so the IST offset can never move a day. */
+function spanDays(from: string, to: string) {
+  const ms = (v: string) => { const [y, m, d] = v.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+  if (!from || !to) return 0;
+  return Math.round((ms(to) - ms(from)) / 86400000) + 1;
 }
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function dmyShort(v: string) {
+  if (!v) return '';
+  const [y, m, d] = v.split('-');
+  return `${Number(d)} ${MONTHS[Number(m) - 1]} ${y}`;
+}
+

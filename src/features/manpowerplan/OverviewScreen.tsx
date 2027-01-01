@@ -19,13 +19,15 @@
  * is twenty presses rather than forty. */
 import { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowUpRight, Download, LayoutGrid, Pencil, RefreshCw, Rows3, TriangleAlert, Users,
+  ArrowUpRight, BadgeCheck, CircleGauge, ClipboardList, Download, Hourglass, Info, LayoutGrid,
+  PieChart, Pencil, RefreshCw, Rows3, ShieldCheck, Sparkles, TriangleAlert, UserPlus, Users,
 } from 'lucide-react';
 import { getRoster, saveBudgetLine } from './api';
 import type { DeptRow, Me, Overview, Roster, RosterDept, SubDeptLine } from './api';
 import {
-  Banner, Card, Chip, Donut, Drawer, Empty, Gauge, Hero, HUE, MiniBar, Modal, Picker,
-  PlanBar, SearchBox, Segmented, SortHead, Stack, Toggle, Toolbar, useSort,
+  Banner, Card, Chip, Donut, Drawer, Empty, FIELD, Gauge, GhostButton, Hero, HUE, MiniBar, Modal,
+  PeopleMeter, Picker, PrimaryButton,
+  PlanBar, SearchBox, Segmented, SortHead, Stack, Tile, Toggle, Toolbar, useSort,
 } from './ui';
 
 type Col = 'name' | 'sanctioned' | 'extra' | 'actual' | 'gap' | 'pending' | 'fill';
@@ -45,7 +47,7 @@ export default function OverviewScreen({
   const [search, setSearch] = useState('');
   const [shape, setShape] = useState<Shape>('all');
   const [onlyFlagged, setOnlyFlagged] = useState(false);
-  const [view, setView] = useState<View>('table');
+  const [view, setView] = useState<View>('cards');
   const { by, dir, onSort, sign } = useSort<Col>('gap');
   const mayEdit = me.rights.includes('manage_budget');
   const maySeePeople = me.rights.includes('view_people');
@@ -124,6 +126,7 @@ export default function OverviewScreen({
     return z;
   }, [data.departments]);
 
+  const allowed = data.totals.sanctioned + data.totals.approvedExtra;
   const fillRate = data.totals.sanctioned + data.totals.approvedExtra > 0
     ? Math.round((100 * data.totals.actual) / (data.totals.sanctioned + data.totals.approvedExtra))
     : null;
@@ -137,25 +140,58 @@ export default function OverviewScreen({
     <div className="space-y-4">
       <Hero
         figure={data.totals.actual}
-        unit={`of ${data.totals.sanctioned + data.totals.approvedExtra} allowed`}
+        unit={`of ${allowed} allowed`}
         label={`On the roll today · ${data.fy}`}
         tone={data.totals.vacancies < 0 ? HUE.rose : HUE.teal}
+        mood={data.headcount.partial
+          ? { icon: Info, text: 'Read this as a floor — the punch feed is incomplete today' }
+          : data.totals.vacancies > 0
+            ? { icon: UserPlus, text: `There is room for ${data.totals.vacancies} more ${data.totals.vacancies === 1 ? 'person' : 'people'}` }
+            : data.totals.vacancies < 0
+              ? { icon: TriangleAlert, text: `${Math.abs(data.totals.vacancies)} more than the plan allows` }
+              : { icon: BadgeCheck, text: 'Exactly on the number — nicely done' }}
         note={data.headcount.source === 'api'
           ? 'Counted from the punch feed this morning, against the headcount the HODs signed '
             + 'plus every approved request covering today.'
           : 'Counted from the intranet directory — the punch feed could not be read, so most '
             + 'contract workers are missing from this figure.'}
         stats={[
-          { label: 'Sanctioned', value: data.totals.sanctioned, hint: 'as signed' },
-          { label: 'Approved extra', value: data.totals.approvedExtra, hint: 'live today' },
+          { label: 'Sanctioned', value: data.totals.sanctioned, hint: 'as signed',
+            icon: ShieldCheck, tone: 'slate' },
+          { label: 'Approved extra', value: data.totals.approvedExtra, hint: 'live today',
+            icon: Sparkles, tone: 'violet' },
           {
             label: data.totals.vacancies < 0 ? 'Over the number' : 'Room to hire',
             value: Math.abs(data.totals.vacancies),
             hint: `across ${data.totals.departments} department${data.totals.departments === 1 ? '' : 's'}`,
+            icon: data.totals.vacancies < 0 ? TriangleAlert : UserPlus,
+            tone: data.totals.vacancies < 0 ? 'rose' : 'amber',
           },
-          { label: 'Pending', value: data.totals.pendingRequests, hint: 'people asked for' },
+          { label: 'Pending', value: data.totals.pendingRequests, hint: 'people asked for',
+            icon: Hourglass, tone: 'amber' },
         ]}
-      />
+      >
+        <PeopleMeter here={data.totals.actual} allowed={allowed} />
+      </Hero>
+
+      {/* The four shapes a department can be in, as big buttons: the same
+          filter as the dropdown below, for somebody who would rather press a
+          picture than read a list. Counts are of every department in scope,
+          so pressing one never zeroes the others. */}
+      <div className="flex flex-wrap gap-3">
+        <Tile icon={UserPlus} label="Need people" value={counts.short}
+          hint="under their number" tone="border-l-amber-500"
+          active={shape === 'short'} onClick={() => setShape(shape === 'short' ? 'all' : 'short')} />
+        <Tile icon={TriangleAlert} label="Over the number" value={counts.over}
+          hint="more than signed for" tone="border-l-rose-500"
+          active={shape === 'over'} onClick={() => setShape(shape === 'over' ? 'all' : 'over')} />
+        <Tile icon={BadgeCheck} label="Right on the number" value={counts.exact}
+          hint="exactly as planned" tone="border-l-teal-600"
+          active={shape === 'exact'} onClick={() => setShape(shape === 'exact' ? 'all' : 'exact')} />
+        <Tile icon={ClipboardList} label="Request open" value={counts.pending}
+          hint="waiting for a decision" tone="border-l-violet-500"
+          active={shape === 'pending'} onClick={() => setShape(shape === 'pending' ? 'all' : 'pending')} />
+      </div>
 
       {!data.scopeIsPlant && (
         <Banner kind="info">
@@ -224,7 +260,7 @@ export default function OverviewScreen({
       </Toolbar>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_auto]">
-        <Card
+        <Card icon={LayoutGrid} tone="teal"
           title={narrowed ? `${rows.length} of ${data.totals.departments} departments`
             : 'Department by department'}
           subtitle="Grey is the sanctioned figure, violet the approved extra, teal who is on the roll today. Press a row to open it."
@@ -235,7 +271,7 @@ export default function OverviewScreen({
                 : 'No department in your scope has a budget row or an open request.'}
             </Empty>
           ) : view === 'cards' ? (
-            <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 stagger">
               {rows.map((d) => (
                 <DeptCard key={d.id} d={d} max={max} flagged={flagged.has(d.id)}
                   onOpen={() => setOpenId(d.id)} />
@@ -314,8 +350,9 @@ export default function OverviewScreen({
           )}
         </Card>
 
-        <div className="lg:w-[250px] space-y-4">
-          <Card title="How full the plan is" subtitle="on the roll ÷ sanctioned + approved">
+        <div className="lg:w-[270px] space-y-4">
+          <Card icon={CircleGauge} tone="teal" title="How full the plan is"
+            subtitle="on the roll ÷ sanctioned + approved">
             <div className="flex justify-center">
               <Gauge value={fillRate} label="of the plan"
                 hue={fillRate != null && fillRate > 100 ? HUE.rose : HUE.teal} />
@@ -327,7 +364,7 @@ export default function OverviewScreen({
             </p>
           </Card>
 
-          <Card title="What the plan is made of"
+          <Card icon={PieChart} tone="violet" title="What the plan is made of"
             subtitle="The signed headcount by the kind of person it is for.">
             <Stack parts={[
               { label: 'On roll', value: composition.onRoll, hue: HUE.teal },
@@ -375,34 +412,79 @@ function DeptCard({ d, max, flagged, onOpen }: {
   d: DeptRow; max: number; flagged: boolean; onOpen: () => void;
 }) {
   const tone = d.vacancies < 0 ? HUE.rose : d.vacancies > 0 ? HUE.amber : HUE.teal;
+  const status = d.vacancies > 0
+    ? { text: `needs ${d.vacancies}`, cls: 'bg-amber-50 text-amber-800 ring-amber-200', icon: UserPlus }
+    : d.vacancies < 0
+      ? { text: `${Math.abs(d.vacancies)} over`, cls: 'bg-rose-50 text-rose-700 ring-rose-200', icon: TriangleAlert }
+      : { text: 'on the number', cls: 'bg-teal-50 text-teal-700 ring-teal-200', icon: BadgeCheck };
+  const pct = d.fillRate == null ? null : Math.max(0, Math.min(100, d.fillRate));
+  const r = 17; const c = 2 * Math.PI * r;
   return (
     <button type="button" onClick={onOpen}
-      className="text-left rounded-xl ring-1 ring-slate-200 bg-white p-3 hover:ring-slate-300
-        hover:shadow-md transition-all">
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
-          <p className="text-[12.5px] font-black text-slate-900 truncate">{d.name}</p>
-          <p className="text-[10.5px] text-slate-400 tabular-nums">{d.code}</p>
-        </div>
-        <span className="text-[17px] font-black tabular-nums shrink-0" style={{ color: tone }}>
-          {d.vacancies > 0 ? `+${d.vacancies}` : d.vacancies}
+      className="group relative overflow-hidden text-left rounded-2xl ring-1 ring-slate-200
+        bg-white p-3.5 shadow-sm hover-lift">
+      <span className="absolute inset-x-0 top-0 h-1" style={{ background: tone }} aria-hidden />
+      <div className="flex items-start gap-3">
+        {/* how full it is, as a small ring; the exact % is printed in it */}
+        <span className="relative w-11 h-11 shrink-0" aria-hidden>
+          <svg viewBox="0 0 42 42" className="w-11 h-11 -rotate-90">
+            <circle cx="21" cy="21" r={r} fill="none" stroke="#f1f5f9" strokeWidth="5" />
+            {pct != null && pct > 0 && (
+              <circle cx="21" cy="21" r={r} fill="none" stroke={tone} strokeWidth="5"
+                strokeLinecap="round" strokeDasharray={`${(pct / 100) * c} ${c}`} />
+            )}
+          </svg>
+          <span className="absolute inset-0 flex items-center justify-center text-[10px]
+            font-black tabular-nums text-slate-700">
+            {d.fillRate == null ? '—' : `${d.fillRate}%`}
+          </span>
         </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[13px] font-black text-slate-900 truncate group-hover:text-teal-700
+            transition-colors">{d.name}</p>
+          <p className="text-[10.5px] text-slate-400 tabular-nums">{d.code}
+            {!d.inHrms && ' · not in HRMS'}</p>
+          <span className={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5
+            text-[10.5px] font-black ring-1 ${status.cls}`}>
+            <status.icon className="w-3 h-3" />{status.text}
+          </span>
+        </div>
+        <ArrowUpRight className="w-4 h-4 text-slate-300 shrink-0 transition-all
+          group-hover:text-slate-700 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
       </div>
-      <div className="mt-2">
+      <div className="mt-3">
         <PlanBar sanctioned={d.sanctioned} extra={d.approvedExtra} actual={d.actual} max={max} />
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-slate-500">
-        <span className="tabular-nums">{d.actual} on roll</span>
-        <span className="tabular-nums">{d.sanctioned} signed</span>
-        {d.approvedExtra > 0 && (
-          <span className="tabular-nums text-violet-700 font-bold">+{d.approvedExtra} extra</span>
-        )}
-        {d.pendingRequests > 0 && (
-          <span className="tabular-nums text-amber-700 font-bold">
-            {d.pendingRequests} pending</span>
-        )}
-        {flagged && <span className="text-amber-700 font-bold">sheet does not add up</span>}
+      <div className="mt-2.5 grid grid-cols-3 gap-1.5 text-center">
+        <span className="rounded-lg bg-slate-50 py-1">
+          <span className="block text-[14px] font-black tabular-nums text-slate-900">{d.actual}</span>
+          <span className="block text-[9.5px] font-bold uppercase tracking-wide text-slate-400">on roll</span>
+        </span>
+        <span className="rounded-lg bg-slate-50 py-1">
+          <span className="block text-[14px] font-black tabular-nums text-slate-900">{d.sanctioned}</span>
+          <span className="block text-[9.5px] font-bold uppercase tracking-wide text-slate-400">signed</span>
+        </span>
+        <span className="rounded-lg bg-slate-50 py-1">
+          <span className={`block text-[14px] font-black tabular-nums
+            ${d.approvedExtra ? 'text-violet-700' : 'text-slate-300'}`}>
+            {d.approvedExtra ? `+${d.approvedExtra}` : '—'}</span>
+          <span className="block text-[9.5px] font-bold uppercase tracking-wide text-slate-400">extra</span>
+        </span>
       </div>
+      {(d.pendingRequests > 0 || flagged) && (
+        <div className="mt-2 flex flex-wrap gap-1.5 text-[10.5px]">
+          {d.pendingRequests > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5
+              font-bold text-amber-800 ring-1 ring-amber-200">
+              <Hourglass className="w-3 h-3" />{d.pendingRequests} pending</span>
+          )}
+          {flagged && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5
+              font-bold text-amber-800 ring-1 ring-amber-200">
+              <TriangleAlert className="w-3 h-3" />sheet does not add up</span>
+          )}
+        </div>
+      )}
     </button>
   );
 }
@@ -727,22 +809,16 @@ function BudgetModal({ line, onDone, onClose }: {
   }
 
   return (
-    <Modal open size="md" tone={HUE.amber} onClose={onClose}
+    <Modal open size="md" tone={HUE.amber} icon={Pencil} onClose={onClose}
       title={`Correct the signed figure — ${line.subDept}`}
       subtitle="For a transcription error against the signed sheet. Granting extra people is a request, not an edit here."
       footer={(
         <>
-          <button type="button" onClick={save}
-            disabled={saving || reason.trim().length < 5 || !changed}
-            className="rounded-lg bg-slate-900 px-3.5 py-2 text-[12.5px] font-bold text-white
-              hover:bg-slate-800 disabled:opacity-40">
+          <PrimaryButton onClick={save} tone="amber" icon={BadgeCheck}
+            disabled={saving || reason.trim().length < 5 || !changed}>
             {saving ? 'Saving…' : 'Save the correction'}
-          </button>
-          <button type="button" onClick={onClose}
-            className="rounded-lg ring-1 ring-slate-200 bg-white px-3.5 py-2 text-[12.5px]
-              font-bold text-slate-600 hover:bg-slate-50">
-            Cancel
-          </button>
+          </PrimaryButton>
+          <GhostButton onClick={onClose}>Cancel</GhostButton>
           {!changed && (
             <span className="text-[11.5px] text-slate-400">Nothing has been changed yet.</span>
           )}
@@ -759,10 +835,8 @@ function BudgetModal({ line, onDone, onClose }: {
                 {c.label}
                 <input type="number" min={0} value={now}
                   onChange={(e) => setValues({ ...values, [c.key]: Number(e.target.value) })}
-                  className={`block w-full mt-0.5 rounded-lg ring-1 px-2.5 py-1.5
-                    text-[13px] font-semibold tabular-nums text-slate-800 outline-none
-                    focus:ring-2 focus:ring-slate-400
-                    ${now !== was ? 'ring-amber-400 bg-amber-50/60' : 'ring-slate-200'}`} />
+                  className={`${FIELD} block mt-1 tabular-nums
+                    ${now !== was ? '!ring-2 !ring-amber-400 !bg-amber-50/70' : ''}`} />
                 {now !== was && (
                   <span className="block mt-0.5 text-[10px] font-bold text-amber-700 normal-case">
                     was {was}
@@ -786,9 +860,7 @@ function BudgetModal({ line, onDone, onClose }: {
           Why is the signed figure changing?
           <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2}
             placeholder="e.g. Transcription error against the signed sheet, page 4."
-            className="block w-full mt-0.5 rounded-lg ring-1 ring-slate-200 px-2.5 py-2
-              text-[12.5px] font-medium text-slate-800 outline-none focus:ring-2
-              focus:ring-slate-400 normal-case" />
+            className={`${FIELD} block mt-1 normal-case tracking-normal`} />
           <span className="block mt-1 text-[10.5px] font-semibold text-slate-400 normal-case">
             Written to the activity log beside the old and new values. At least five characters.
           </span>

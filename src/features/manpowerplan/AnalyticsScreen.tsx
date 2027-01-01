@@ -7,7 +7,7 @@
  * zero, and the funnel names every status even where the count is nil — a
  * quiet period and a broken screen must not look the same. */
 import {
-  AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarX2, Hourglass, Timer, Users, Zap,
+  AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarX2, Clock, Filter, Hourglass, PieChart, Timer, TrendingUp, TriangleAlert, UserPlus, Users, Zap,
 } from 'lucide-react';
 import type { Analytics } from './api';
 import { Banner, BarRow, Card, Chip, Donut, Empty, Funnel, HUE, since, Tile, Trend } from './ui';
@@ -79,7 +79,7 @@ export default function AnalyticsScreen({ data }: { data: Analytics }) {
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="How long each rung takes"
+        <Card icon={Timer} tone="violet" title="How long each rung takes"
           subtitle="From the moment a request reaches that rung to the moment it is decided.">
           {data.turnaround.every((t) => t.averageHours == null) ? (
             <Empty>No request has been decided yet, so there is nothing to time.</Empty>
@@ -96,7 +96,7 @@ export default function AnalyticsScreen({ data }: { data: Analytics }) {
           )}
         </Card>
 
-        <Card title="Requests raised" subtitle="Per month, over the last year.">
+        <Card icon={TrendingUp} tone="teal" title="Requests raised" subtitle="Per month, over the last year.">
           <Trend data={data.byMonth.map((m) => ({ month: m.month, raised: m.raised }))} />
           <div className="mt-2 flex flex-wrap gap-1.5">
             {data.funnel.map((f) => (
@@ -105,7 +105,7 @@ export default function AnalyticsScreen({ data }: { data: Analytics }) {
           </div>
         </Card>
 
-        <Card title="How every request ended up"
+        <Card icon={PieChart} tone="violet" title="How every request ended up"
           subtitle="Each one counted once, by where it stands today.">
           {total === 0 ? (
             <Empty>No request has been raised for any department in your scope.</Empty>
@@ -127,7 +127,7 @@ export default function AnalyticsScreen({ data }: { data: Analytics }) {
           )}
         </Card>
 
-        <Card title="How long the open ones have been open"
+        <Card icon={Hourglass} tone="amber" title="How long the open ones have been open"
           subtitle="In bands, not averaged: one request parked for six weeks beside nine decided the same day averages to nothing.">
           {data.ageing.every((a) => a.count === 0) ? (
             <Empty>Nothing is waiting on anybody in scope.</Empty>
@@ -142,7 +142,7 @@ export default function AnalyticsScreen({ data }: { data: Analytics }) {
           )}
         </Card>
 
-        <Card title="Asked for, approved, joined"
+        <Card icon={Filter} tone="teal" title="Asked for, approved, joined"
           subtitle="Where the people go between a request and a start date — the drops are the point.">
           <Funnel steps={[
             { label: 'Asked for', value: data.peopleAsked, hue: HUE.violet, note: 'people' },
@@ -160,7 +160,7 @@ export default function AnalyticsScreen({ data }: { data: Analytics }) {
       </div>
 
       {data.stuck.length > 0 && (
-        <Card title="Sitting the longest"
+        <Card icon={Clock} tone="rose" title="Sitting the longest"
           subtitle="Open requests, oldest at the top. The rung named is the one holding the pen.">
           <ul className="divide-y divide-slate-100">
             {data.stuck.map((s) => (
@@ -182,7 +182,7 @@ export default function AnalyticsScreen({ data }: { data: Analytics }) {
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Biggest shortfalls"
+        <Card icon={UserPlus} tone="amber" title="Biggest shortfalls"
           subtitle="Sanctioned plus approved, less who is on the roll today.">
           {data.shortest.length === 0 ? (
             <Empty>No department in scope is under its sanctioned number.</Empty>
@@ -196,7 +196,7 @@ export default function AnalyticsScreen({ data }: { data: Analytics }) {
           )}
         </Card>
 
-        <Card title="Over the sanctioned number"
+        <Card icon={TriangleAlert} tone="rose" title="Over the sanctioned number"
           subtitle="More people on the roll than the plan allows for.">
           {data.over.length === 0 ? (
             <Empty>No department in scope is over its number.</Empty>
