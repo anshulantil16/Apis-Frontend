@@ -6,4 +6,5 @@ export { WarningLetterPage } from './WarningLetterPage';
 export { WelcomeAboardPage } from './WelcomeAboardPage';
 export { FssaiReminderPage } from './FssaiReminderPage';
 export { PoReminderPage } from './PoReminderPage';
+export { StarsCertificatePage } from './StarsCertificatePage';
 export { default as OfferLetterApprovalDashboard } from './OfferLetterApprovalDashboard';

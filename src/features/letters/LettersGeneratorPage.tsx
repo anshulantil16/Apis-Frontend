@@ -3,12 +3,14 @@ import { apiFetch } from '../portal/session';
 import {
   FileText, FileWarning, ArrowLeft, ArrowRight, BarChart3,
   Mail, CheckCircle2, Layers, IndianRupee, PartyPopper, ShieldAlert, PackageCheck,
+  Award,
 } from 'lucide-react';
 import { OfferLetterSimplePage } from './OfferLetterSimplePage';
 import { WarningLetterPage } from './WarningLetterPage';
 import { WelcomeAboardPage } from './WelcomeAboardPage';
 import { FssaiReminderPage } from './FssaiReminderPage';
 import { PoReminderPage } from './PoReminderPage';
+import { StarsCertificatePage } from './StarsCertificatePage';
 import { ArrearsPage } from '../arrears';
 import { TOOL_STYLES } from '../../Components/toolStyles';
 
@@ -21,7 +23,7 @@ import { apiBase } from '../../apiBase';
 const _API_BASE = apiBase();
 const PMS_API = `${_API_BASE}/api/pms`;
 
-type LetterKind = 'appraisal' | 'warning' | 'arrears' | 'welcome' | 'fssai' | 'po';
+type LetterKind = 'appraisal' | 'warning' | 'arrears' | 'welcome' | 'fssai' | 'po' | 'stars';
 
 /* Add a new letter type by appending one entry here plus its page component —
    the hub cards, routing and stat lookups all key off this list. */
@@ -96,6 +98,20 @@ const LETTERS: {
     tagCls: 'bg-emerald-50 text-emerald-600 ring-emerald-100',
     glow: 'rgba(16,185,129,.35)',
     statsPath: 'welcome',
+  },
+  {
+    id: 'stars',
+    title: 'S.T.A.R.S Award',
+    tag: 'Recognition',
+    blurb: 'The monthly Strive to Achieve Record Sales certificate, for General Trade and Alternate Channels.',
+    bullets: ['Certificate of Achievement', 'GT & Alternate', 'Preview before sending'],
+    icon: Award,
+    bar: 'from-amber-400 to-yellow-600',
+    hover: 'hover:border-yellow-300 hover:shadow-yellow-500/10',
+    iconWrap: 'bg-yellow-50 text-yellow-600 ring-yellow-100',
+    tagCls: 'bg-yellow-50 text-yellow-600 ring-yellow-100',
+    glow: 'rgba(202,138,4,.35)',
+    statsPath: 'stars-certificate',
   },
   {
     id: 'fssai',
@@ -193,6 +209,7 @@ export function LettersGeneratorPage({ onNavigateToApprovals }: Props) {
             : active.id === 'welcome' ? <WelcomeAboardPage />
               : active.id === 'fssai' ? <FssaiReminderPage />
               : active.id === 'po' ? <PoReminderPage />
+              : active.id === 'stars' ? <StarsCertificatePage />
                 : <WarningLetterPage />}
       </div>
     );

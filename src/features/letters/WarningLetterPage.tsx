@@ -16,6 +16,11 @@ const WARNING_TYPES = [
   { value: 'second', label: 'Second Written Warning' },
   { value: 'final', label: 'Final Warning' },
   { value: 'show_cause', label: 'Show Cause Notice' },
+  /* Not a warning. A performance conversation with the frontline sales team,
+     issued from here because the flow around it is identical. Its letter and
+     its email are People & Culture's own wording and are written on the
+     server — the incident / corrective-action boxes below do not feed it. */
+  { value: 'sales_advisory', label: 'Sales Performance Advisory & Expectations Letter' },
 ];
 
 // toISOString() reads the UTC calendar day, not the browser's local one — between
