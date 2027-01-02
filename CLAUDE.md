@@ -1272,9 +1272,22 @@ history.
 **Warning Letters gained a type that is not a warning.** `sales_advisory` —
 the Sales Performance Advisory & Expectations Letter — is in the same picker
 because the flow around it is identical, but its letter and its email are
-People & Culture's own wording and are written on the server. **The incident
-and corrective-action boxes on that form do not feed it**; its figures live in
-`extra_fields` on the server.
+People & Culture's own wording and are written on the server.
+
+- **Section 2 of the form swaps wholesale for it.** Picking the advisory hides
+  the incident, previous-reference, corrective-action and response-deadline
+  boxes — it has no incident — and shows the zone, the two periods and the
+  four "what they actually did" figures instead. Showing both sets at once is
+  what made the form read as a questionnaire about a letter nobody was
+  writing.
+- **A blank actual prints nothing, never a zero**, and the form says so. The
+  server is the authority on that; this is the visible half.
+- **Two template buttons, Warning and Sales Advisory**, hitting
+  `template/` and `template/?type=sales_advisory`. Each sheet carries only the
+  columns that letter uses. Function, Grade, Cadre and Date of Joining are
+  gone from both — nothing ever printed them.
+- The zone is in the mail subject
+  (`… Letter -SL00123 (North)`), so it is not cosmetic.
 
 ## Company Mailer (`src/features/mailer/`)
 

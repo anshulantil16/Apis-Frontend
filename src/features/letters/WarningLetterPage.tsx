@@ -51,6 +51,12 @@ const EMPTY_FORM = {
   previous_warning_ref: '', corrective_action: '', response_due_days: '',
   letter_date: todayLocal(),
   issued_by: '', issued_by_designation: '', remarks: '',
+  /* Sales Performance Advisory only. They travel in extra_fields on the
+     server, so none of them is a column on the warning table. Blank means
+     "state no figure" — never zero. */
+  zone: '', review_period: '', improvement_period: '',
+  actual_hours: '', actual_tc: '', actual_pc: '', actual_aop: '',
+  actual_compliance: '',
 };
 
 /* Numbered section heading — gives the long form a clear sense of progress. */
@@ -124,6 +130,7 @@ function SingleLetterPanel() {
   const [result, setResult] = useState<any>(null);
 
   const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
+  const isAdvisory = form.warning_type === 'sales_advisory';
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -243,6 +250,35 @@ function SingleLetterPanel() {
             </select>
           </div>
           {F('Custom Heading (optional)', 'warning_type_label', { ph: 'Overrides the heading above' })}
+          {/* The advisory has no incident and no response deadline; it has a
+              zone, two periods and this person's figures against the four
+              standards. Showing both sets at once is what made the form read
+              as a questionnaire about a letter nobody was writing. */}
+          {isAdvisory ? <>
+            {F('Zone', 'zone', { ph: 'North — printed in the mail subject' })}
+            {F('Review Period', 'review_period', { ph: 'Blank = Q1' })}
+            <div className="sm:col-span-2">
+              {F('Improvement Period', 'improvement_period',
+                { ph: 'Blank = Q2 (July–September 2026)' })}
+            </div>
+            <div className="sm:col-span-2">
+              <p className="text-xs font-bold text-slate-500 uppercase tracking-wide mt-1">
+                What they actually did
+              </p>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Each one is added after its bullet. Leave a box empty and the letter
+                states the standard and no figure — it never prints a zero.
+              </p>
+            </div>
+            {F('Average Hours Worked', 'actual_hours', { ph: '5.4 hours' })}
+            {F('TC Achieved', 'actual_tc', { ph: '32 calls (against 45)' })}
+            {F('PC Achieved', 'actual_pc', { ph: '41% (against 60%)' })}
+            {F('AOP Achieved', 'actual_aop', { ph: '68% of target' })}
+            <div className="sm:col-span-2">
+              {TA('Compliance Remark', 'actual_compliance',
+                { rows: 2, ph: 'Daily reports filed late in 6 of 12 weeks.' })}
+            </div>
+          </> : <>
           <div className="sm:col-span-2">
             {F('Subject', 'subject', { ph: 'Habitual Late Attendance' })}
           </div>
@@ -262,6 +298,7 @@ function SingleLetterPanel() {
           <div className="sm:col-span-2">
             {TA('Additional Remarks', 'remarks', { rows: 2 })}
           </div>
+          </>}
         </div>
       </section>
 
@@ -326,8 +363,14 @@ function BulkUploadPanel() {
      note on the S.T.A.R.S page. Without a res.ok check an error body was
      saved as the .xlsx, and Excel reported a corrupt file rather than the
      refusal the server actually sent. */
-  const downloadTemplate = async () => {
-    setError(await downloadFile(`${PMS_API}/warning-letter/template/`, 'WarningLetter_Template.xlsx'));
+  /* Two templates, not one sheet serving both. A warning needs the incident
+     and what follows from it; the advisory needs a zone and four performance
+     figures and has no incident at all. One sheet carrying both was thirty-odd
+     columns, two thirds of them blank on any row. */
+  const downloadTemplate = async (advisory = false) => {
+    setError(await downloadFile(
+      `${PMS_API}/warning-letter/template/${advisory ? '?type=sales_advisory' : ''}`,
+      advisory ? 'SalesPerformanceAdvisory_Template.xlsx' : 'WarningLetter_Template.xlsx'));
   };
 
   const poll = async (batchId: string, attempt = 0) => {
@@ -514,14 +557,25 @@ function BulkUploadPanel() {
                         justify-center text-xs font-black text-slate-500 flex-shrink-0">1</div>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-bold text-slate-800">Download the template</p>
-          <p className="text-[11px] text-slate-500">Includes a CC Emails column and a Warning Types reference sheet.</p>
+          <p className="text-[11px] text-slate-500">
+            Each template carries only the columns that letter uses, and a sheet
+            explaining every one of them.
+          </p>
         </div>
-        <button onClick={downloadTemplate}
-          className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-300
-                     text-slate-700 text-sm font-bold hover:bg-slate-50 hover:border-slate-400
-                     transition-all flex-shrink-0">
-          <Download className="w-4 h-4" />Template
-        </button>
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <button onClick={() => downloadTemplate(false)}
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-300
+                       text-slate-700 text-sm font-bold hover:bg-slate-50 hover:border-slate-400
+                       transition-all">
+            <Download className="w-4 h-4" />Warning
+          </button>
+          <button onClick={() => downloadTemplate(true)}
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-300
+                       text-slate-700 text-sm font-bold hover:bg-slate-50 hover:border-slate-400
+                       transition-all">
+            <Download className="w-4 h-4" />Sales Advisory
+          </button>
+        </div>
       </div>
 
       {/* Step 2 — upload */}
