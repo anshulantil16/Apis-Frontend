@@ -1236,6 +1236,59 @@ read "nothing to delete" over two full tables, which is half of the
 29-12-2026 "the resolution is not getting reset" report. `CycleRow` carries
 all three counts for exactly this.
 
+## S.T.A.R.S Award (`src/features/letters/StarsCertificatePage.tsx`)
+
+The monthly "Strive to Achieve Record Sales" certificate, as a seventh card on
+the Letters Generator hub. Same three-tab shape as Warning Letters (one
+winner, from Excel, history) against `/api/pms/stars-certificate/`.
+
+**Channel is two buttons with nothing pre-selected, not a dropdown.** It
+decides which National Sales Head's signature is printed on a colleague's
+certificate, and the server refuses a row it cannot read rather than guessing
+— so the field must not start on an answer. A select with a default makes the
+commonest mistake, leaving it alone, invisible.
+
+**Preview opens the real certificate and saves nothing** — no row, no mail.
+Sending is a congratulatory mail to a named colleague, so reading the page
+first is the only check there is, and it must not cost an entry in the
+history.
+
+- **The submit button is never dead without saying why.** `missing` is the
+  list of what is still needed, printed above the button and repeated in the
+  error. A disabled button with no explanation is the hardest kind of form to
+  get past.
+- **A rejected upload names the rows**, never a count: `d.rows` from the
+  channel refusal is rendered as a list, because those are the exact lines
+  somebody has to go and fix.
+- The month defaults to the month just gone — the figures are not in until it
+  has closed — built from local getters, **never `toISOString()`**, which in
+  IST returns the month before on the 1st up to 05:30.
+- `CHANNELS` is mirrored here only so the picker can be drawn. The server
+  normalises whatever arrives (`GT`, `Alt`, `Modern Trade`, …) and is the
+  authority.
+- Nothing here draws the certificate: it is a PDF from the server, built on
+  the approved artwork. See the backend CLAUDE.md before changing the fields.
+
+**Warning Letters gained a type that is not a warning.** `sales_advisory` —
+the Sales Performance Advisory & Expectations Letter — is in the same picker
+because the flow around it is identical, but its letter and its email are
+People & Culture's own wording and are written on the server.
+
+- **Section 2 of the form swaps wholesale for it.** Picking the advisory hides
+  the incident, previous-reference, corrective-action and response-deadline
+  boxes — it has no incident — and shows the zone, the two periods and the
+  four "what they actually did" figures instead. Showing both sets at once is
+  what made the form read as a questionnaire about a letter nobody was
+  writing.
+- **A blank actual prints nothing, never a zero**, and the form says so. The
+  server is the authority on that; this is the visible half.
+- **Two template buttons, Warning and Sales Advisory**, hitting
+  `template/` and `template/?type=sales_advisory`. Each sheet carries only the
+  columns that letter uses. Function, Grade, Cadre and Date of Joining are
+  gone from both — nothing ever printed them.
+- The zone is in the mail subject
+  (`… Letter -SL00123 (North)`), so it is not cosmetic.
+
 ## Company Mailer (`src/features/mailer/`)
 
 One personally addressed mail to every employee, with the video attached.
