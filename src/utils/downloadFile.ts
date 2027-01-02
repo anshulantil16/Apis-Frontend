@@ -25,7 +25,12 @@ export async function downloadFile(url: string, fallbackName = 'download',
     if (r.status === 401) return 'Your session has ended. Please sign in again.';
     // A refusal with a reason ({"error": "..."}) says why; show that.
     const reason = await r.json().then((d: { error?: unknown }) => d?.error, () => null);
-    return typeof reason === 'string' && reason ? reason : 'That file could not be downloaded. Please try again.';
+    // The status goes in the fallback on purpose. Without it a refusal, a
+    // crash and an HTML error page all read as one unhelpful sentence, and
+    // the only way to tell them apart was to open the saved file.
+    return typeof reason === 'string' && reason
+      ? reason
+      : `That file could not be downloaded (HTTP ${r.status}). Please try again.`;
   }
 
   const disposition = r.headers.get('Content-Disposition') || '';
@@ -63,7 +68,10 @@ export async function openFile(url: string, fallbackName = 'document.pdf',
   if (!r.ok) {
     tab?.close();
     if (r.status === 401) return 'Your session has ended. Please sign in again.';
-    return 'That file could not be opened. Please try again.';
+    const reason = await r.json().then((d: { error?: unknown }) => d?.error, () => null);
+    return typeof reason === 'string' && reason
+      ? reason
+      : `That file could not be opened (HTTP ${r.status}). Please try again.`;
   }
   const href = URL.createObjectURL(await r.blob());
   if (tab) {

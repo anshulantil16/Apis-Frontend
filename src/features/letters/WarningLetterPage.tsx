@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { apiFetch } from '../portal/session';
-import { openFile } from '../../utils/downloadFile';
+import { downloadFile, openFile } from '../../utils/downloadFile';
 import {
   Download, Upload, Send, CheckCircle, AlertCircle, Loader, XCircle,
   History, Trash2, Search, RefreshCw, FileWarning, UserPlus,
@@ -322,16 +322,12 @@ function BulkUploadPanel() {
   const [warnings, setWarnings] = useState<string[]>([]);
   const [showFailedOnly, setShowFailedOnly] = useState(false);
 
+  /* Through downloadFile, never a hand-rolled fetch-and-blob — see the same
+     note on the S.T.A.R.S page. Without a res.ok check an error body was
+     saved as the .xlsx, and Excel reported a corrupt file rather than the
+     refusal the server actually sent. */
   const downloadTemplate = async () => {
-    try {
-      const res = await apiFetch(`${PMS_API}/warning-letter/template/`);
-      const blob = await res.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = 'WarningLetter_Template.xlsx';
-      document.body.appendChild(a); a.click();
-      window.URL.revokeObjectURL(url); document.body.removeChild(a);
-    } catch { setError('Failed to download template'); }
+    setError(await downloadFile(`${PMS_API}/warning-letter/template/`, 'WarningLetter_Template.xlsx'));
   };
 
   const poll = async (batchId: string, attempt = 0) => {

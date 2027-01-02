@@ -19,7 +19,7 @@ import {
   RefreshCw, Search, Send, Trash2, Upload, XCircle,
 } from 'lucide-react';
 import { apiFetch } from '../portal/session';
-import { openFile } from '../../utils/downloadFile';
+import { downloadFile, openFile } from '../../utils/downloadFile';
 import { apiBase } from '../../apiBase';
 
 const _API_BASE = apiBase();
@@ -154,6 +154,7 @@ function SingleCertificatePanel() {
   ].filter(Boolean) as string[];
 
   const preview = () => {
+    setErr('');
     const q = new URLSearchParams({
       employee_name: form.employee_name.trim() || 'Sample Name',
       award_month: form.award_month,
@@ -161,7 +162,10 @@ function SingleCertificatePanel() {
       channel: form.channel || 'gt',
       citation: form.citation,
     });
-    openFile(`${STARS_API}/preview/?${q.toString()}`);
+    /* openFile returns the reason it failed; dropping it left the blank tab
+       it had already opened closing again with nothing said, which is
+       exactly "I press Preview and nothing happens". */
+    openFile(`${STARS_API}/preview/?${q.toString()}`).then(setErr);
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -340,16 +344,13 @@ function BulkUploadPanel() {
   const [progress, setProgress] = useState<any>(null);
   const [showFailedOnly, setShowFailedOnly] = useState(false);
 
+  /* Through downloadFile, never a hand-rolled fetch-and-blob. The version
+     here did not check res.ok, so a refusal or a crash was saved verbatim
+     under an .xlsx name and Excel answered "the file format is not valid" —
+     a server error wearing a corrupt-file costume. downloadFile reports the
+     refusal instead, and takes the filename from Content-Disposition. */
   const downloadTemplate = async () => {
-    try {
-      const res = await apiFetch(`${STARS_API}/template/`);
-      const blob = await res.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = 'STARS_Certificate_Template.xlsx';
-      document.body.appendChild(a); a.click();
-      window.URL.revokeObjectURL(url); document.body.removeChild(a);
-    } catch { setError('Failed to download the template'); }
+    setError(await downloadFile(`${STARS_API}/template/`, 'STARS_Certificate_Template.xlsx'));
   };
 
   const poll = async (batchId: string, attempt = 0) => {
